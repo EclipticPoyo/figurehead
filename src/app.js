@@ -58,7 +58,14 @@
   async function showNew() {
     if (await leaveEditor() === false) return;
     view('new');
-    FH.gallery.showNew($('newView'), async artwork => { await openArtwork(artwork); saver.touch(); await saver.flush(); });
+    FH.gallery.showNew($('newView'), async artwork => { await openArtwork(artwork); saver.touch(); await saver.flush(); },
+      () => FH.setnew.show($('newView'), createSet));
+  }
+
+  async function createSet(set, assets) {
+    for (const asset of assets) { memory.set(asset.id, asset.blob); await FH.store.put('assets', asset); }
+    await FH.store.put('sets', set);
+    await openSet(set);
   }
 
   async function openSet(set) {

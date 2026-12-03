@@ -73,5 +73,21 @@ FH.sets = (function () {
     return Math.max(1, (angle === 270 ? at : size - at) - margin);
   }
 
-  return { newItem, titleLayer, pictureLayer, usable, create, artworkFor, absorb, room };
+  const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  // Pairs picture files with titles: first by name, then whatever is left in order.
+  function matchFiles(titles, names) {
+    const stems = names.map(n => plain(n.replace(/\.[^.]*$/, ''))), used = new Set();
+    const assigned = titles.map(() => null);
+    const take = (title, file) => { assigned[title] = file; used.add(file); };
+    // The longest titles choose first, so "Anime Movies" is not claimed by "Movies".
+    titles.map((t, i) => [plain(t), i]).filter(([t]) => t).sort((a, b) => b[0].length - a[0].length).forEach(([t, i]) => {
+      const file = stems.findIndex((s, f) => !used.has(f) && s.includes(t));
+      if (file >= 0) take(i, file);
+    });
+    const left = names.map((n, f) => f).filter(f => !used.has(f));
+    assigned.forEach((file, i) => { if (file === null && left.length) take(i, left.shift()); });
+    return { assigned, spare: names.map((n, f) => f).filter(f => !used.has(f)) };
+  }
+
+  return { matchFiles, newItem, titleLayer, pictureLayer, usable, create, artworkFor, absorb, room };
 })();

@@ -17,6 +17,7 @@
 <script src="../src/editor.js"></script>
 <script src="../src/panel.js"></script>
 <script src="../src/setedit.js"></script>
+<script src="../src/setnew.js"></script>
 <script src="../src/store.js"></script>
 <script src="../src/templates.js"></script>
 <script src="../src/gallery.js"></script>
@@ -2168,6 +2169,55 @@ test('set_card_in_gallery', async () => {
   await openGallery();
   const card = galleryHost.querySelector('.card');
   assert(card.textContent.includes('Libraries') && card.textContent.includes('Set · 2 covers'), card.textContent);
+});
+
+// ---- making a set ----
+test('match_by_name_then_order', async () => {
+  assertEqual(FH.sets.matchFiles(['Movies', 'Series', 'Anime'], ['x.png', 'my-anime.jpg', 'y.png']), { assigned: [0, 2, 1], spare: [] });
+});
+test('match_prefers_longer_title', async () => {
+  assertEqual(FH.sets.matchFiles(['Movies', 'Anime Movies'], ['anime_movies.png', 'movies.png']).assigned, [1, 0]);
+});
+test('match_extra_files_are_spare', async () => {
+  assertEqual(FH.sets.matchFiles(['Movies'], ['a.png', 'movies.png', 'b.png']), { assigned: [1], spare: [0, 2] });
+  assertEqual(FH.sets.matchFiles(['Movies', '???'], []), { assigned: [null, null], spare: [] });
+});
+
+let setNewHost, made = null;
+const openSetNew = async () => {
+  await freshSets(); made = null;
+  if (!setNewHost) setNewHost = document.body.appendChild(document.createElement('div'));
+  await FH.setnew.show(setNewHost, (set, assets) => { made = { set, assets }; });
+};
+const chooseFiles = files => {
+  const input = setNewHost.querySelector('#setFiles'), data = new DataTransfer();
+  files.forEach(f => data.items.add(f));
+  input.files = data.files;
+  input.dispatchEvent(new Event('change'));
+};
+
+test('make_set_creates_and_opens', async () => {
+  await openSetNew();
+  chooseFiles([await imageFile(40, 40, '#ff0000', 'music.png'), await imageFile(40, 40, '#00ff00', 'one.png')]);
+  await until(() => setNewHost.querySelector('.slot[data-title="3"] img.has'), 'previews');
+  setNewHost.querySelector('#setCreate').click();
+  await until(() => made, 'created');
+  const { set, assets } = made;
+  assertEqual([set.name, set.items.map(i => i.title), assets.length], ['Libraries', ['Movies', 'Series', 'Anime', 'Music'], 2]);
+  assertEqual([set.items[3].assetId === assets[0].id, set.items[0].assetId === assets[1].id, set.items[1].assetId], [true, true, null]);
+});
+
+test('make_set_rejects_non_image', async () => {
+  await openSetNew();
+  chooseFiles([new File(['x'], 'a.txt', { type: 'text/plain' })]);
+  await until(() => setNewHost.querySelector('#setMsg').textContent === 'That file is not an image.', 'message');
+});
+
+test('make_set_needs_a_title', async () => {
+  await openSetNew();
+  const box = setNewHost.querySelector('#setTitles');
+  box.value = '  \n\n'; box.dispatchEvent(new Event('input'));
+  assert(setNewHost.querySelector('#setCreate').disabled, 'can create with no titles');
 });
 
 // ---- runner ----

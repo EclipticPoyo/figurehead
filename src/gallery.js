@@ -138,10 +138,10 @@ FH.gallery = (function () {
 
   // The New screen: pick what you are making, then what to start from.
   let newType = 'cover', newTicket = 0;
-  async function showNew(element, onCreate) {
+  async function showNew(element, onCreate, onSet) {
     const ticket = ++newTicket;
     const type = newType, size = FH.TYPES[type];
-    const redraw = () => showNew(element, onCreate);
+    const redraw = () => showNew(element, onCreate, onSet);
 
     const types = el('div', { className: 'types' }, ...Object.keys(FH.TYPES).map(t => {
       const shape = el('i');
@@ -160,6 +160,9 @@ FH.gallery = (function () {
     element.innerHTML = '';
     element.append(el('div', { className: 'new' }, el('h3', { textContent: 'What are you making?' }), types));
     const page = element.firstChild;
+    if (onSet) page.prepend(el('div', { className: 'setStart' },
+      el('button', { type: 'button', textContent: 'Make a set', onclick: () => { newTicket++; onSet(); } }),
+      el('span', { textContent: 'Several matching covers from one template.' })));
 
     if (type === 'custom') {
       const side = (value, label) => el('input', { type: 'number', value, min: FH.MIN_SIDE, max: FH.MAX_SIDE, ariaLabel: label });
