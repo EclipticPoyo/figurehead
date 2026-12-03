@@ -29,7 +29,7 @@ const DEFAULTS = {
   fade: () => ({ w: 1920, h: 700, color: '#000000', opacity: 0.85 }),
 };
 const NAMES = { text: 'Text', image: 'Image', fade: 'Fade' };
-const base = type => ({ id: FH.newId(), type, name: NAMES[type], x: 0, y: 0, hidden: false, locked: false });
+const base = type => ({ id: FH.newId(), type, name: NAMES[type], x: 0, y: 0, angle: 0, hidden: false, locked: false });
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // Copies `patch` over `target`, going one level into nested groups such as `fill` or `adjust`.
@@ -50,6 +50,17 @@ FH.newArtwork = function (type, size) {
     width: custom ? clamp(size.w, t.w) : t.w, height: custom ? clamp(size.h, t.h) : t.h,
     scene: { background: '#16161c', layers: [] }, updated: Date.now(), thumb: null,
   };
+};
+
+// Scenes saved before a field existed get its default. Changes the scene in place; ids and set values stay.
+FH.upgradeScene = function (scene) {
+  if (!isObject(scene) || !Array.isArray(scene.layers)) return scene;
+  for (const l of scene.layers) {
+    if (!isObject(l) || !Object.hasOwn(DEFAULTS, l.type)) continue;
+    const shape = { angle: 0, ...DEFAULTS[l.type]() };
+    for (const [k, v] of Object.entries(shape)) if (l[k] === undefined) l[k] = v;
+  }
+  return scene;
 };
 
 const NULLABLE = { c2: true, assetId: true };

@@ -137,6 +137,7 @@ FH.panel = (function () {
     if (!layer) { root.appendChild(el('p', { className: 'empty', textContent: 'Click something on the artwork to edit it.' })); return; }
     if (layer.locked) { root.appendChild(el('p', { className: 'empty', textContent: 'This layer is locked. Unlock it in the layer list to edit it.' })); return; }
     if (sections[layer.type]) sections[layer.type]();
+    row('Angle', range('angle', 0, 359));
   }
 
   function mount(element) {

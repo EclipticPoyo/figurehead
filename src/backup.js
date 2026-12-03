@@ -95,6 +95,7 @@ FH.backup = (function () {
     if (data.v !== 1) throw bad('this backup was made by a newer Figurehead');
     const { artworks, templates, assets } = data;
     if (![artworks, templates, assets].every(Array.isArray)) throw bad('parts of the backup are missing');
+    for (const item of [...artworks, ...templates]) FH.upgradeScene(item && item.scene);
     if (![...artworks, ...templates].every(record)) throw bad('the backup has a damaged entry');
 
     const ids = new Map(), newAssets = [];

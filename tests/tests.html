@@ -946,6 +946,75 @@ test('corner_resize_snaps_in_proportion', async () => {
   assert(Math.abs(r.l.y - r.l.h / 2 - 450) < 1.5, 'top moved');
 });
 
+// ---- rotation ----
+const old = layer => { const copy = structuredClone(layer); delete copy.angle; delete copy.slant; delete copy.from; return copy; };
+
+test('artwork_saved_before_new_fields_still_works', async () => {
+  const layers = [old(textAt(100, 100)), old(FH.newLayer('image')), old(FH.newLayer('fade', { x: 50, y: 50 }))];
+  const scene = { background: '#000000', layers };
+  const ids = layers.map(l => l.id);
+  FH.upgradeScene(scene);
+  assert(FH.validScene(scene), 'not valid after upgrade');
+  assertEqual(scene.layers.map(l => [l.id, l.angle]), ids.map(id => [id, 0]));
+  assertEqual([scene.layers[0].x, scene.layers[0].text], [100, 'HI']);
+  await openEditor('cover', [old(textAt(100, 100))]);
+  assertEqual(objectFor(E().scene().layers[0].id).angle, 0);
+});
+
+test('old_backup_still_loads', async () => {
+  const { file } = await backupOfOne();
+  const data = JSON.parse(await file.text());
+  for (const item of [...data.artworks, ...data.templates]) item.scene.layers = item.scene.layers.map(old);
+  await FH.backup.load(new Blob([JSON.stringify(data)]));
+});
+
+test('rotation_is_saved_shown_and_exported', async () => {
+  const l = FH.newLayer('fade', { x: 100, y: 100, w: 160, h: 40, color: '#ff0000', opacity: 1 });
+  await openEditor('custom', [l], { w: 200, h: 200 });
+  E().select(l.id); await E().ready();
+  const obj = objectFor(l.id);
+  assert(obj.isControlVisible('mtr'), 'no rotate handle');
+  assertEqual(obj.snapAngle, 45);
+  obj.set({ angle: 90 }); E().canvas().fire('object:modified', { target: obj }); await E().ready();
+  assertEqual([layerById(l.id).angle, objectFor(l.id).angle], [90, 90]);
+  const a = E().artwork(); a.scene.background = '#000000';
+  const data = imagePixels(await exportImage(a));
+  assert(data[(40 * 200 + 85) * 4] + data[(40 * 200 + 115) * 4] > 20, 'not rotated in the export');
+  assert(data[(100 * 200 + 30) * 4] < 10, 'still lies flat');
+});
+
+test('angle_slider_is_one_undo_step', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  slide('angle', [10, 25, 40]);
+  assertEqual(layerById(l.id).angle, 40);
+  E().undo();
+  assertEqual(layerById(l.id).angle, 0);
+  assert(!E().canUndo(), 'more than one step');
+});
+
+test('pan_follows_a_rotated_frame', async () => {
+  const slot = FH.newLayer('image', { x: 500, y: 400, w: 400, h: 400, angle: 90 });
+  await openEditor('cover', [slot], undefined, fromAssets);
+  await E().addImage(await imageFile(800, 400), slot.id); await E().ready();
+  E().pan(slot.id);
+  const at = (x, y) => ({ target: objectFor(slot.id), scenePoint: new fabric.Point(x, y), e: { button: 0 } });
+  E().canvas().fire('mouse:down', at(500, 400));
+  E().canvas().fire('mouse:move', at(500, 500)); // down the screen is along the frame's own x axis
+  E().canvas().fire('mouse:up', at(500, 500));
+  assertEqual([layerById(slot.id).px, layerById(slot.id).py], [0.25, 0.5]);
+  E().pan(null);
+});
+
+test('drop_finds_a_rotated_slot', async () => {
+  const slot = FH.newLayer('image', { x: 500, y: 500, w: 600, h: 100, angle: 90 });
+  const other = FH.newLayer('image', { x: 1500, y: 500, w: 200, h: 200 });
+  await openEditor('cover', [other, slot], undefined, fromAssets);
+  assertEqual(E().slotAt({ x: 500, y: 750 }).id, slot.id);
+  assertEqual(E().slotAt({ x: 750, y: 500 }), undefined);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

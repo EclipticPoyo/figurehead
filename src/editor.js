@@ -79,7 +79,7 @@ FH.editor = (function () {
     for (const o of canvas.getObjects()) {
       const l = find(o.layerId);
       o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#7c6cff', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true });
-      o.setControlsVisibility({ mtr: false });
+      o.set({ snapAngle: 45, snapThreshold: 5 });
       if (l && l.type === 'text') o.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
       const panning = o.layerId === panId;
       o.set({ lockMovementX: panning, lockMovementY: panning, hasControls: !panning, borderColor: panning ? '#ff5fa2' : '#ffffff', hoverCursor: panning ? 'grab' : null });
@@ -158,9 +158,21 @@ FH.editor = (function () {
     add(FH.newLayer('image', { ...picture, ...size, x: W / 2, y: H / 2 }), first ? 0 : layers().length);
   }
 
+  // A screen-direction offset, seen from inside an item turned by `angle` degrees.
+  function unturn(dx, dy, angle) {
+    const r = -angle * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
+    return { x: tidy(dx * cos - dy * sin), y: tidy(dx * sin + dy * cos) };
+  }
+
+  // The topmost empty slot under a point, if any.
+  const slotAt = point => [...layers()].reverse().find(l => {
+    if (l.type !== 'image' || l.assetId || l.hidden || l.locked) return false;
+    const p = unturn(point.x - l.x, point.y - l.y, l.angle);
+    return Math.abs(p.x) <= l.w / 2 && Math.abs(p.y) <= l.h / 2;
+  });
+
   async function dropFiles(files, point) {
-    const hit = point && [...layers()].reverse().find(l => l.type === 'image' && !l.assetId && !l.hidden && !l.locked
-      && Math.abs(point.x - l.x) <= l.w / 2 && Math.abs(point.y - l.y) <= l.h / 2);
+    const hit = point && slotAt(point);
     let slotId = hit ? hit.id : null;
     for (const file of files) {
       try { await addImage(file, slotId); } catch (e) { emit(messageFns, e.message); }
@@ -185,8 +197,9 @@ FH.editor = (function () {
     const r = FH.coverRect(el.naturalWidth || el.width, el.naturalHeight || el.height, l.w, l.h, l.zoom, l.px, l.py);
     const overX = (el.naturalWidth || el.width) * r.scale - l.w, overY = (el.naturalHeight || el.height) * r.scale - l.h;
     const clamp = v => Math.min(1, Math.max(0, v));
-    const px = overX > 0.5 ? clamp(panStart.px - (point.x - panStart.x) / overX) : panStart.px;
-    const py = overY > 0.5 ? clamp(panStart.py - (point.y - panStart.y) / overY) : panStart.py;
+    const d = unturn(point.x - panStart.x, point.y - panStart.y, l.angle);
+    const px = overX > 0.5 ? clamp(panStart.px - d.x / overX) : panStart.px;
+    const py = overY > 0.5 ? clamp(panStart.py - d.y / overY) : panStart.py;
     obj.set({ px, py, dirty: true });
     canvas.requestRenderAll();
     update(panId, { px, py }, { record: false, render: false, panel: false });
@@ -242,7 +255,7 @@ FH.editor = (function () {
     guides = noGuides();
     const l = find(obj.layerId);
     if (!l) return;
-    const patch = { x: obj.left, y: obj.top };
+    const patch = { x: obj.left, y: obj.top, angle: Math.round((((obj.angle % 360) + 360) % 360) * 10) / 10 };
     const sx = Math.abs(obj.scaleX), sy = Math.abs(obj.scaleY);
     if (l.type === 'text') {
       if (sx !== 1) Object.assign(patch, { size: Math.max(4, Math.round(l.size * sx)), spacing: l.spacing * sx });
@@ -422,6 +435,7 @@ FH.editor = (function () {
     const active = canvas.getActiveObject();
     if (active && active.isEditing) active.exitEditing();
     artwork = next; getAsset = assets;
+    FH.upgradeScene(artwork.scene);
     selected = null; panId = null; panStart = null; undoStack = []; redoStack = []; pending = null; guides = noGuides();
     canvas.discardActiveObject();
     canvas.remove(...canvas.getObjects());
@@ -440,7 +454,7 @@ FH.editor = (function () {
   }
 
   return {
-    mount, open, addImage, pan, panning: () => panId, select, add, update, remove, reorder, duplicate, startTyping, commit,
+    mount, open, addImage, slotAt, pan, panning: () => panId, select, add, update, remove, reorder, duplicate, startTyping, commit,
     close: () => {
       const active = canvas.getActiveObject();
       if (active && active.isEditing) active.exitEditing();

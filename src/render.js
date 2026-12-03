@@ -97,7 +97,7 @@ function adjusted(assetId, src, adjust) {
 }
 
 // ---- layers to Fabric objects ----
-const centred = l => ({ left: l.x, top: l.y, originX: 'center', originY: 'center' });
+const centred = l => ({ left: l.x, top: l.y, originX: 'center', originY: 'center', angle: l.angle });
 
 FH.textProps = function (l) {
   const fill = l.fill.c2
@@ -183,6 +183,7 @@ const latest = new WeakMap();
 FH.render = async function (canvas, scene, width, height, getAsset, { forExport = false, labels = true } = {}) {
   const ticket = (latest.get(canvas) || 0) + 1;
   latest.set(canvas, ticket);
+  FH.upgradeScene(scene);
   await FH.loadFonts(scene);
   const objects = await Promise.all(scene.layers.map(l => FH.makeObject(l, getAsset, forExport, labels)));
   if (latest.get(canvas) !== ticket || canvas.disposed) return false; // a newer render has started
