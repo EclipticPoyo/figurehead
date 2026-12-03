@@ -1,8 +1,8 @@
-# Jellyfin Library Cover Studio
+# Jellyfin Branding Studio
 
-Make four matching 1920×1080 covers for your Jellyfin libraries (Movies, Series, Anime, Music) from your own images.
+Make four matching 1920×1080 covers for your Jellyfin libraries (Movies, Series, Anime, Music) from your own images, and a matching branding set (icon, favicon, light and dark banners) from one logo and a server name.
 
-**[Open the app](https://eclipticpoyo.github.io/jellyfin-library-cover-studio/)**
+**[Open the app](https://eclipticpoyo.github.io/jellyfin-branding-studio/)**
 
 ## How to use
 
@@ -10,6 +10,19 @@ Make four matching 1920×1080 covers for your Jellyfin libraries (Movies, Series
 2. Drag to position it, and use the sliders to zoom and set the fade strength.
 3. Click **Export all (.zip)** for `Movies.png`, `Series.png`, `Anime.png` and `Music.png`, or export one panel at a time.
 4. In Jellyfin, open a library, choose **Edit images**, and upload the matching PNG.
+
+The **Cover text** sliders at the top change the size and brightness of the title text on all four covers together, so they stay matching. **Reset text** restores the default.
+
+## Server branding
+
+1. Drop your logo into the **Server branding** section and type your server name (default "Helm").
+2. Pick the logo colour (default white). Each output auto-picks a readable version of it: same hue, adjusted lightness, with an **auto** badge when it changed. Click a swatch to override; **reset to auto** undoes it.
+3. Export each image, or **Export branding (.zip)** for  (536×536),  (256×256),  and  (1302×378).
+4. In Jellyfin, upload them under Dashboard → General → Branding. Banner Light is for dark mode, Banner Dark is for light mode.
+
+**Your logo:** a square, transparent, single-colour PNG of at least 1024×1024 (or an SVG), filling its canvas with only a small margin. Under 536px it still works but warns that the icon will look soft. An image with no transparency is rejected because it can't be recoloured. Non-square logos are fitted inside the square without cropping.
+
+A ready-made sample is in [branding/](branding/):  and , plus the exported set. The white Icon Transparent can disappear on a light Jellyfin theme; the tool warns when the chosen colour is hard to read on light or dark pages.
 
 ## Details
 
@@ -33,5 +46,6 @@ No build step or install. Download `cover-maker.html` and open it in a browser. 
 | `cover-maker.html` | The whole app (HTML, CSS and JS) |
 | `index.html` | Redirect so GitHub Pages opens the app at the site root |
 | `design.md` | The approved design |
-| `docs/` | Implementation plan |
+| `branding/` | Sample Helm logo and default branding set |
+| `docs/` | Design spec and implementation plans |
 | `mockups/` | Early style and font mockups, for reference |
