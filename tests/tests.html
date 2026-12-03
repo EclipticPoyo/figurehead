@@ -2789,6 +2789,29 @@ test('curve_full_circle', async () => {
   assert(Math.abs((ring.left + ring.right) / 2 - 960) < 30 && Math.abs((ring.top + ring.bottom) / 2 - 540) < 30, 'off centre');
 });
 
+test('sliders_snap_when_dragged', async () => {
+  const layer = arc();
+  await openEditor('cover', [layer]);
+  E().select(layer.id);
+  await settle();
+  const at = path => settings().querySelector(`input[type=range][data-path="${path}"]`);
+  const move = (path, value) => { at(path).value = value; at(path).dispatchEvent(new Event('input')); return +at(path).value; };
+  const hold = path => at(path).dispatchEvent(new PointerEvent('pointerdown'));
+  const release = path => at(path).dispatchEvent(new PointerEvent('pointerup'));
+  hold('curve');
+  assertEqual([move('curve', 7), move('curve', 172), move('curve', -95), move('curve', 40)], [0, 180, -90, 40]);
+  move('curve', 4);
+  assertEqual([layerById(layer.id).curve, at('curve').parentElement.querySelector('.num').value], [0, '0']);
+  release('curve');
+  // Arrow keys and the number box must reach every value.
+  assertEqual(move('curve', 3), 3);
+  hold('size');
+  assertEqual([move('size', 166), move('size', 205), move('size', 250)], [160, 200, 250]);
+  release('size');
+  hold('angle');
+  assertEqual([move('angle', 41), move('angle', 355)], [45, 355]);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

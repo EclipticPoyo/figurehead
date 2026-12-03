@@ -65,10 +65,32 @@ FH.panel = (function () {
     FH.editor.update(current.id, patch(path, value), { record, panel: false });
   }
 
+  // Values a dragged slider sticks to: each setting's usual value and some round ones.
+  const SNAPS = {
+    size: [100, 160, 200, 300, 400], spacing: [0, 10, 20, 30], curve: [-360, -270, -180, -90, 0, 90, 180, 270, 360],
+    angle: [0, 45, 90, 135, 180, 225, 270, 315], 'fill.angle': [0, 45, 90, 135, 180, 225, 270, 315], slant: [-30, -15, 0, 15, 30],
+    'outline.width': [0], 'glow.blur': [0, 20, 40], 'shadow.blur': [0, 12], 'shadow.dx': [0], 'shadow.dy': [0, 6],
+    zoom: [1, 1.5, 2, 3], opacity: [0, 0.25, 0.5, 0.75, 0.85, 1],
+    'adjust.brightness': [0], 'adjust.contrast': [0], 'adjust.saturation': [-1, 0], 'adjust.blur': [0], 'adjust.tintAmount': [0, 0.5, 1],
+  };
+  // Only under the pointer, so arrow keys and the number box can still reach every value.
+  function snapping(slider, points) {
+    let held = false;
+    slider.addEventListener('pointerdown', () => { held = true; });
+    for (const type of ['pointerup', 'pointercancel', 'blur']) slider.addEventListener(type, () => { held = false; });
+    slider.addEventListener('input', () => {
+      if (!held) return;
+      const reach = (slider.max - slider.min) * 0.025, v = +slider.value;
+      const near = points.reduce((best, p) => (Math.abs(p - v) < Math.abs(best - v) ? p : best));
+      if (Math.abs(near - v) <= reach) slider.value = near;
+    });
+  }
+
   function input(type, path, props = {}) {
     const i = el('input', { type, ...props });
     if (type === 'color') FH.colour.input(i, read(path) || '#000000');
     else i.value = read(path);
+    if (type === 'range' && SNAPS[path]) snapping(i, SNAPS[path]); // before the handlers that read the value
     const value = () => (type === 'range' || type === 'number' ? +i.value : i.value);
     const usable = () => i.value !== '' && !(type === 'number' && !(+i.value > (props.min ?? -Infinity) - 1e-9));
     i.oninput = () => { if (usable()) set(path, value(), false); };
