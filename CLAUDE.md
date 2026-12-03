@@ -9,7 +9,7 @@ Single-file local tool that makes four matching 1920x1080 Jellyfin library cover
 - `design.md`: approved cover design. Treat it as the spec; don't re-litigate decisions listed under "Decided by user".
 - `docs/superpowers/specs/`: the Branding Studio design (approved; don't reopen its decisions).
 - `docs/superpowers/plans/`: implementation plans, including Review Focus edge cases.
-- `branding/`: sample Helm logo (`helm-wheel.svg`, `helm-wheel-1024.png`) and the default exported set.
+- `branding/`: the owner's Helm logo and exported set. Local only and gitignored (kept private); never commit it.
 - `mockups/`: early style/font mockups, reference only.
 - `covers/` and `.superpowers/` are gitignored (exported PNGs, tooling state).
 
