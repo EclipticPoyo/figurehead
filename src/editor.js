@@ -526,9 +526,10 @@ FH.editor = (function () {
   // Turns what Fabric did to an object back into model values.
   function patchFor(l, obj) {
     const patch = { x: obj.left, y: obj.top, angle: Math.round((((obj.angle % 360) + 360) % 360) * 10) / 10 };
-    const sx = Math.abs(obj.scaleX), sy = Math.abs(obj.scaleY);
+    const fitted = obj.fitScale || 1; // shrinking to fit is not a resize
+    const sx = Math.abs(obj.scaleX) / fitted, sy = Math.abs(obj.scaleY) / fitted;
     if (l.type === 'text') {
-      if (sx !== 1) Object.assign(patch, { size: Math.max(4, Math.round(l.size * sx)), spacing: l.spacing * sx });
+      if (Math.abs(sx - 1) > 1e-6) Object.assign(patch, { size: Math.max(4, Math.round(l.size * sx)), spacing: l.spacing * sx });
     } else {
       if (sx !== 1 || sy !== 1) Object.assign(patch, { w: Math.max(4, l.w * sx), h: Math.max(4, l.h * sy) });
     }

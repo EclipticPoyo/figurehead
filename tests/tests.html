@@ -12,6 +12,7 @@
 <script src="../src/backup.js"></script>
 <script src="../src/snap.js"></script>
 <script src="../src/align.js"></script>
+<script src="../src/sets.js"></script>
 <script src="../src/colour.js"></script>
 <script src="../src/editor.js"></script>
 <script src="../src/panel.js"></script>
@@ -1965,6 +1966,60 @@ test('every_type_has_templates', async () => {
     own.forEach(t => assert(FH.validScene(t.scene) && t.width === FH.TYPES[type].w && t.height === FH.TYPES[type].h
       && t.scene.layers.some(l => l.type === 'image') && t.scene.layers.some(l => l.type === 'text' && l.name === 'Title'), t.id));
   }
+});
+
+// ---- the set model ----
+const classicSet = (titles = ['Anime', 'Movies']) => FH.sets.create(FH.templates.builtin[0], 'Libraries', titles);
+const titleOf = (set, scene) => scene.layers.find(l => l.id === set.titleId);
+const pictureOf = (set, scene) => scene.layers.find(l => l.id === set.pictureId);
+
+test('set_artwork_has_its_own_title_and_picture', async () => {
+  const set = classicSet();
+  Object.assign(set.items[1], { assetId: 'pic', zoom: 2, px: 0.1, py: 0.9 });
+  const a = FH.sets.artworkFor(set, set.items[1]);
+  const p = pictureOf(set, a.scene);
+  assertEqual([a.name, titleOf(set, a.scene).text, p.assetId, p.zoom, p.px, p.py, a.width], ['Movies', 'MOVIES', 'pic', 2, 0.1, 0.9, 1920]);
+  assertEqual([pictureOf(set, set.scene).assetId, FH.validScene(a.scene)], [null, true]);
+});
+
+test('set_title_follows_placeholder_case', async () => {
+  const set = classicSet(['anime']);
+  assertEqual(titleOf(set, FH.sets.artworkFor(set, set.items[0]).scene).text, 'ANIME');
+  titleOf(set, set.scene).text = 'Movies';
+  assertEqual(titleOf(set, FH.sets.artworkFor(set, set.items[0]).scene).text, 'anime');
+});
+
+test('set_absorb_shares_style_not_title', async () => {
+  const set = classicSet(['Anime', 'Music']);
+  const edit = FH.sets.artworkFor(set, set.items[0]).scene;
+  titleOf(set, edit).fill.c1 = '#ff0000';
+  FH.sets.absorb(set, set.items[0].id, edit);
+  assertEqual([set.items[0].title, titleOf(set, set.scene).text, titleOf(set, set.scene).fit], ['Anime', 'MOVIES', undefined]);
+  titleOf(set, edit).text = 'CARTOONS';
+  Object.assign(pictureOf(set, edit), { assetId: 'pic', zoom: 3, name: 'cat.png' });
+  FH.sets.absorb(set, set.items[0].id, edit);
+  const other = FH.sets.artworkFor(set, set.items[1]).scene;
+  assertEqual([set.items[0].title, set.items[0].assetId, set.items[0].zoom], ['CARTOONS', 'pic', 3]);
+  assertEqual([titleOf(set, other).text, titleOf(set, other).fill.c1, pictureOf(set, other).assetId, pictureOf(set, set.scene).name], ['MUSIC', '#ff0000', null, 'Image']);
+});
+
+test('long_title_shrinks_only_its_cover', async () => {
+  const set = classicSet(['Documentaries and Specials from everywhere', 'Art']);
+  await openEditor();
+  await E().open(FH.sets.artworkFor(set, set.items[0]), noAsset);
+  const long = objectFor(set.titleId), room = FH.sets.room(titleOf(set, set.scene), 1920, 1080);
+  assert(long.getScaledWidth() <= room + 1 && long.fitScale < 1, `${long.getScaledWidth()} in ${room}`);
+  await E().open(FH.sets.artworkFor(set, set.items[1]), noAsset);
+  assertEqual(objectFor(set.titleId).fitScale, 1);
+});
+
+test('dragging_fitted_title_keeps_shared_size', async () => {
+  const set = classicSet(['Documentaries and Specials from everywhere']);
+  await openEditor();
+  await E().open(FH.sets.artworkFor(set, set.items[0]), noAsset);
+  const size = layerById(set.titleId).size;
+  await dragTo(set.titleId, 200, 900);
+  assertEqual([layerById(set.titleId).size, layerById(set.titleId).x], [size, 200]);
 });
 
 // ---- runner ----

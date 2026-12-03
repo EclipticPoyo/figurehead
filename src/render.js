@@ -234,11 +234,14 @@ function imageObject(l, el) {
   return new FH.Frame({ ...centred(l), width: l.w, height: l.h, strokeWidth: 0, picture: el, zoom: l.zoom, px: l.px, py: l.py, slant: l.slant, crop: l.crop, objectCaching: false });
 }
 
-FH.makeObject = async function (layer, getAsset, forExport, labels = true) {
+FH.makeObject = async function (layer, getAsset, forExport, labels = true, width = 0, height = 0) {
   let obj;
   if (layer.type === 'text') {
     obj = new FH.GlowText(layer.text, FH.textProps(layer));
     obj.set('fill', textGradient(layer.fill, obj.width, obj.height));
+    // A set's title too long for its cover shrinks. The model keeps the shared size.
+    obj.fitScale = layer.fit ? Math.min(1, FH.sets.room(layer, width, height) / obj.width) : 1;
+    if (obj.fitScale < 1) obj.set({ scaleX: obj.fitScale, scaleY: obj.fitScale });
   }
   else if (layer.type === 'fade') obj = fadeObject(layer);
   else if (layer.type === 'shape') obj = new FH.Shape({ ...centred(layer), width: layer.w, height: layer.h, strokeWidth: 0, opacity: layer.opacity, layer: structuredClone(layer), objectCaching: false });
@@ -263,7 +266,7 @@ FH.render = async function (canvas, scene, width, height, getAsset, { forExport 
   latest.set(canvas, ticket);
   FH.upgradeScene(scene);
   await FH.loadFonts(scene);
-  const objects = await Promise.all(scene.layers.map(l => FH.makeObject(l, getAsset, forExport, labels)));
+  const objects = await Promise.all(scene.layers.map(l => FH.makeObject(l, getAsset, forExport, labels, width, height)));
   if (latest.get(canvas) !== ticket || canvas.disposed) return false; // a newer render has started
   if (canvas.discardActiveObject) canvas.discardActiveObject(); // a multi-selection must let go of its objects first
   canvas.remove(...canvas.getObjects());
