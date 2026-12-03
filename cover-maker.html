@@ -221,7 +221,7 @@ function resolveColours(b) {
 }
 
 function drawBranding(ctx, w, h, kind, b, res) {
-  const k = w / BRAND_OUT[kind].w;
+  const k = w / BRAND_OUT[kind === 'splash' ? 'bannerLight' : kind].w; // splash reuses the banner layout
   ctx.clearRect(0, 0, w, h);
   if (!b.img) return;
   if (kind === 'icon') { ctx.drawImage(tintLogo(b.img, res.hex, w), 0, 0, w, h); return; }
@@ -231,29 +231,7 @@ function drawBranding(ctx, w, h, kind, b, res) {
     const s = w * 0.8; ctx.drawImage(tintLogo(b.img, res.hex, s), (w - s) / 2, (h - s) / 2, s, s);
     return;
   }
-  if (kind === 'splash') {
-    const label = b.name.trim().toUpperCase(), logo = 0.35 * h, gap = 0.05 * h;
-    ctx.fillStyle = DARK_PAGE; ctx.fillRect(0, 0, w, h);
-    let fs = 0.11 * h, sp = 0.012 * h, tw = 0;
-    const measure = () => {
-      ctx.font = fontCss(FONT.banner, fs);
-      tw = [...label].reduce((n, ch) => n + ctx.measureText(ch).width, 0) + sp * Math.max(0, [...label].length - 1);
-    };
-    let asc = 0;
-    if (label) {
-      measure();
-      const avail = w * 0.88;
-      if (tw > avail) { const f = avail / tw; fs *= f; sp *= f; measure(); }
-      asc = ctx.measureText(label).actualBoundingBoxAscent;
-    }
-    const group = label ? logo + gap + asc : logo, y0 = (h - group) / 2;
-    ctx.drawImage(tintLogo(b.img, res.hex, logo), (w - logo) / 2, y0, logo, logo);
-    if (label) {
-      ctx.fillStyle = res.hex; ctx.textBaseline = 'alphabetic';
-      spaced(ctx, label, (w - tw) / 2, y0 + logo + gap + asc, sp);
-    }
-    return;
-  }
+  if (kind === 'splash') { ctx.fillStyle = DARK_PAGE; ctx.fillRect(0, 0, w, h); } // then the banner layout, scaled up
   const label = b.name.trim().toUpperCase(), logo = 300 * k, gap = 40 * k;
   let sp = 10 * k;
   let fs = 220 * k, tw = 0;

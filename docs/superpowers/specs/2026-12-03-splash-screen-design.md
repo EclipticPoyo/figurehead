@@ -23,7 +23,7 @@ The user needs a 1920x1080 splash screen for their Jellyfin server, matching the
 
 ## Design (calls made by Claude, accepted by user)
 - Solid background in the same dark page colour as Banner Light; colour auto-picked to be readable on it (same as banner-light), with per-output override.
-- Logo centred at about 35% of canvas height; the server name sits centred underneath in the banner font. The user chose "with text".
+- Layout (revised after first build, user asked for it): logo on the left with the server name to its right, centred as a group; this is the banner layout scaled up to 1920x1080, reusing the banner code path.
 - Empty name: logo alone, centred. Very long name shrinks to fit with margins.
 - Update "four outputs" wording and file names in CLAUDE.md and README.
 
