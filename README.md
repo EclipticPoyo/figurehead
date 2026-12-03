@@ -17,19 +17,39 @@ Make library covers, posters and banners from your own pictures and words, and a
    | Cover | 1920×1080 |
    | Poster | 1000×1500 |
    | Banner | 1000×185 |
+   | Square | 1000×1000 |
+   | Thumbnail | 1280×720 |
    | Custom | your own, 16 to 8000 px a side |
 
 2. Drop a picture onto the artwork, click an empty picture area, or use **+ Image**. An empty area is not a layer until it has a picture. Drag a box or Shift-click to select several things and resize them together. Double-click a picture to drag it around inside its frame; side handles crop it.
 3. **+ Text** adds words; double-click to type. Drag to move, drag a corner to resize. Pick a font, a one-click style, or set gradient, outline, shadow and glow yourself. A gradient has up to five colours on a bar (click to add, drag to move), any angle, or spreads from the centre; shapes have the same controls.
 4. **+ Fade** adds a gradient for text to sit on, from the bottom, top, left or right.
 5. **+ Shape** adds a rectangle, ellipse or line. **Slant** tilts the sides of a rectangle or a picture frame.
-6. **Export PNG**. In Jellyfin: library → **Edit images** → upload.
+6. **Export** as PNG, JPG or WebP. In Jellyfin: library → **Edit images** → upload.
 
 Items snap to the edges, centre and margin of the artwork and to each other; hold **Alt** to place freely. Drag the handle above an item to rotate it, or use **Angle**.
 
 Arrow keys nudge (Shift for bigger steps), right-click reorders and duplicates, Ctrl+Z and Ctrl+Y undo and redo. Pictures larger than 4096 px are scaled to 4096 px.
 
+**Paste** a copied picture with Ctrl+V. Ctrl+C and Ctrl+V also copy selected layers, including into another artwork.
+
+With something selected, **Arrange** lines it up with the artwork, or lines several up with each other and spaces them evenly. Pictures have one-click **filters**, and every layer has a **blend** mode.
+
+Ctrl+scroll zooms, Space+drag pans, Ctrl + and − zoom, Ctrl 0 fits and Ctrl 1 shows actual size. On touch screens two fingers pan and zoom.
+
 **Save as template** always makes a new template of your own; the built-in ones never change. It keeps the layout and styles and empties the picture frames, so the next one matches.
+
+## Sets
+
+A set is several covers sharing one design.
+
+1. **+ New** → **Make a set**. Name it, list the titles one per line, and pick a type and template.
+2. Drop in your pictures. A file named like a title (`anime.jpg`) goes to it; the others fill in order. Drag pictures to swap them.
+3. **Create set**, then use the strip under the artwork to move between covers.
+
+The title words, the picture and its zoom and position belong to the cover you are on. Everything else (fonts, colours, fades, layout) applies to all of them. A title too long for its cover shrinks to fit.
+
+The strip also adds, renames, reorders and removes covers. **Detach** turns one into a separate artwork. **Export set** downloads a zip with one file per cover.
 
 ## Your work
 
@@ -39,7 +59,7 @@ A downloaded copy opened from your computer and the website keep **separate** st
 
 ## Server branding
 
-On the **Branding** tab, drop in your logo and type your server name. Each output gets a readable colour automatically (marked **auto**); click a swatch to override it. These inputs are not saved.
+On the **Branding** tab, drop in your logo and type your server name. Each output gets a readable colour automatically (marked **auto**); click a swatch to override it. Your logo, name and colours are remembered in this browser until you press **Clear**. They are not part of backups.
 
 | Output | Size | Use |
 | --- | --- | --- |
