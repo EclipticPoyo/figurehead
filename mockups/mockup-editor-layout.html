@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Figurehead: everything in view (throwaway)</title>
+<style>
+:root{color-scheme:dark;--glass:rgba(30,30,39,.92);--line:rgba(255,255,255,.09);--accent:#7c6cff}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;background:#0d0d12;color:#ececf1;font:13px "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+header{position:fixed;top:0;left:0;right:0;height:48px;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line)}
+header b{font-size:15px}header span{flex:1;color:#80808f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button,input[type=text],select{font:inherit;color:inherit;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+button{cursor:pointer}button:hover{background:rgba(255,255,255,.14)}
+button.on,button.primary{background:var(--accent);border-color:var(--accent)}
+select option{background:#22222c}
+input[type=color]{width:32px;height:30px;padding:0;border:0;background:none;cursor:pointer}
+input[type=range]{accent-color:var(--accent);width:110px}
+.panel{position:fixed;background:var(--glass);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:3}
+#rail{left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;padding:6px}
+#rail button{width:52px;height:52px;padding:0;font-size:11px;border:0}
+#rail b{display:block;font-size:18px;line-height:20px}
+/* equal margins on both sides keep the cover centred in the window */
+#stage{position:fixed;top:110px;bottom:44px;left:88px;right:88px}
+canvas{position:absolute;touch-action:none;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#bar{top:58px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:6px 10px;white-space:nowrap}
+.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
+.presets button{height:52px;font:24px Impact;background:#15151c}
+.line{display:flex;align-items:center;gap:8px;margin-top:8px}.line span{width:90px;color:#9b9baa}
+.layer{display:flex;gap:6px;align-items:center;padding:7px;border-radius:9px;cursor:grab}
+.layer.on{background:rgba(124,108,255,.28)}.layer span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer.off span{opacity:.35}.layer button{padding:2px 6px;font-size:11px;border:0;color:#aaa}
+#menu{padding:4px;display:flex;flex-direction:column}#menu button{border:0;background:none;text-align:left}#menu button:hover{background:rgba(255,255,255,.14)}
+#typing{position:fixed;z-index:4;text-align:center;background:#111118;border:2px solid var(--accent);min-width:200px}
+.hint{position:fixed;bottom:14px;left:0;right:0;text-align:center;color:#6f6f7d}
+[hidden]{display:none!important}
+#left,#right{position:fixed;top:48px;bottom:0;width:248px;padding:12px;overflow:auto;background:#15151c}
+#left{left:0;border-right:1px solid var(--line)}#right{right:0;border-left:1px solid var(--line)}
+#stage{top:60px;bottom:40px;left:260px;right:260px}
+.hint{left:248px;right:248px}
+h4{margin:14px 0 8px;font-size:11px;letter-spacing:.09em;color:#80808f}h4:first-child{margin-top:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#fx input[type=range],#settings input[type=range]{width:100%;margin:0}
+#settings select{width:100%;margin-bottom:6px}
+.line span{width:68px;flex:none}.line input[type=range]{flex:1;min-width:0}.line input[type=color],.line button{flex:none}
+.presets{gap:5px}.presets button{height:38px;padding:0;font-size:18px}
+.layer canvas{position:static;width:48px;height:27px;flex:none;border-radius:4px;box-shadow:none;background:#2a2a35}
+.layer{padding:5px}
+</style></head><body>
+<header><b>Figurehead</b><button id="templates">Templates</button><span>Throwaway mockup. Nothing is saved.</span><button id="export" class="primary">Export PNG</button></header>
+<aside id="left">
+  <div class="two"><button id="addText">+ Text</button><button id="addImg">+ Image</button></div>
+  <h4>LAYERS</h4>
+  <div id="layers"></div>
+</aside>
+<input id="file" type="file" accept="image/*" hidden>
+<div id="stage"><canvas id="c" width="1280" height="720"></canvas></div>
+<aside id="right"><div id="settings"></div><div id="fx"></div></aside>
+<div id="menu" class="panel" hidden></div>
+<input id="typing" type="text" hidden>
+<div class="hint">Double-click text to type &middot; drag corners to resize</div>
+<script>
+const $ = id => document.getElementById(id);
+const c = $('c'), ctx = c.getContext('2d'), W = 1280, H = 720;
+const text = (t, x, y, size) => ({type:'text', text:t, x, y, size, font:'Impact', c1:'#ffffff', c2:'#ffd166', grad:false, outline:0, oc:'#000000', glow:0, gc:'#5b7cff'});
+let layers = [text('BROWSE', 220, 520, 36), text('MOVIES', 330, 610, 150)], sel = layers[1], drag = null, guides = {}, dragged = null;
+
+function fit() {
+  const s = $('stage').getBoundingClientRect(), k = Math.min(s.width / W, s.height / H);
+  c.style.width = W*k + 'px'; c.style.height = H*k + 'px';
+  c.style.left = (s.width - W*k)/2 + 'px'; c.style.top = (s.height - H*k)/2 + 'px';
+}
+function box(l) {
+  if (l.type === 'image') return {x:l.x - l.size/2, y:l.y - l.size*l.ratio/2, w:l.size, h:l.size*l.ratio};
+  ctx.font = `${l.size}px "${l.font}"`;
+  const w = Math.max(20, ctx.measureText(l.text).width);
+  return {x:l.x - w/2, y:l.y - l.size*.55, w, h:l.size*1.1};
+}
+function paint(l) {
+  const b = box(l);
+  ctx.save();
+  if (l.type === 'image') {
+    ctx.filter = `brightness(${l.bright}%) saturate(${l.sat}%) blur(${l.blur}px)`;
+    ctx.drawImage(l.img, b.x, b.y, b.w, b.h);
+  } else {
+    ctx.font = `${l.size}px "${l.font}"`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    let fill = l.c1;
+    if (l.grad) { fill = ctx.createLinearGradient(0, b.y, 0, b.y + b.h); fill.addColorStop(0, l.c1); fill.addColorStop(1, l.c2); }
+    if (l.glow) { ctx.shadowColor = l.gc; ctx.shadowBlur = l.glow; }
+    if (l.outline) { ctx.lineWidth = l.outline*2; ctx.lineJoin = 'round'; ctx.strokeStyle = l.oc; ctx.strokeText(l.text, l.x, l.y); ctx.shadowBlur = 0; }
+    ctx.fillStyle = fill; ctx.fillText(l.text, l.x, l.y);
+  }
+  ctx.restore();
+}
+const corners = b => [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]];
+const usable = l => l && !l.hidden && !l.locked;
+function draw(clean) {
+  const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#2d4a6e'); bg.addColorStop(1, '#4a2438');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  layers.filter(l => !l.hidden).forEach(paint);
+  if (clean) return;
+  ctx.save(); ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 2;
+  if (guides.x) { ctx.beginPath(); ctx.moveTo(W/2, 0); ctx.lineTo(W/2, H); ctx.stroke(); }
+  if (guides.y) { ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke(); }
+  if (usable(sel)) { const b = box(sel); ctx.strokeStyle = '#fff'; ctx.setLineDash([8,6]); ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.fillStyle = '#fff'; corners(b).forEach(([x,y]) => ctx.fillRect(x-8, y-8, 16, 16)); }
+  ctx.restore();
+}
+
+function input(key, type, extra = {}) {
+  const el = document.createElement(type === 'select' ? 'select' : 'input');
+  if (type === 'select') extra.options.forEach(o => el.add(new Option(o, o))); else el.type = type;
+  if (type === 'range') { el.min = extra.min; el.max = extra.max; }
+  el.value = sel[key]; el.title = extra.title || '';
+  el.oninput = () => { sel[key] = type === 'range' ? +el.value : el.value; draw(); };
+  return el;
+}
+function line(label, ...els) {
+  const d = document.createElement('div'), s = document.createElement('span');
+  d.className = 'line'; s.textContent = label; d.append(s, ...els); $('fx').append(d);
+}
+function button(label, fn, on) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; if (on) b.className = 'on'; return b; }
+const PRESETS = {
+  Plain:{c1:'#ffffff', grad:false, outline:0, glow:0},
+  Sunset:{c1:'#ffe29a', c2:'#ff5f6d', grad:true, outline:0, glow:0},
+  Neon:{c1:'#ffffff', grad:false, outline:0, glow:40, gc:'#ff3df0'},
+  Outline:{c1:'#ffffff', grad:false, outline:7, oc:'#111111', glow:0},
+  Ice:{c1:'#ffffff', c2:'#4fc3ff', grad:true, outline:3, oc:'#0b2a55', glow:18, gc:'#4fc3ff'}
+};
+function head(t, host) { const h = document.createElement('h4'); h.textContent = t; $(host).append(h); }
+function controls() {
+  const set = $('settings'); set.innerHTML = '';
+  if (usable(sel)) {
+    const isText = sel.type === 'text';
+    head(isText ? 'TEXT' : 'IMAGE', 'settings');
+    if (isText) set.append(input('font', 'select', {options:['Impact','Arial Black','Georgia','Trebuchet MS','Courier New','Segoe UI']}));
+    const row = document.createElement('div'); row.className = 'line';
+    const label = document.createElement('span'); label.textContent = 'Size';
+    row.append(label, input('size', 'range', isText ? {min:12, max:360} : {min:40, max:3000}));
+    if (isText) row.append(input('c1', 'color', {title:'Colour'}));
+    set.append(row);
+  }
+  const fx = $('fx'); fx.innerHTML = '';
+  if (!usable(sel)) { fx.textContent = 'Click something on the cover to edit it.'; return; }
+  head(sel.type === 'text' ? 'EFFECTS' : 'ADJUST', 'fx');
+  if (sel.type === 'text') {
+    const grid = document.createElement('div'); grid.className = 'presets';
+    Object.entries(PRESETS).forEach(([name, p]) => {
+      const b = button('Ab', () => { Object.assign(sel, p); controls(); draw(); });
+      b.title = name; b.style.color = p.c1;
+      if (p.grad) { b.style.color = p.c2; }
+      if (p.glow) b.style.textShadow = `0 0 10px ${p.gc}`;
+      if (p.outline) b.style.webkitTextStroke = `2px ${p.oc}`;
+      grid.append(b);
+    });
+    fx.append(grid);
+    const grad = button(sel.grad ? 'On' : 'Off', () => { sel.grad = !sel.grad; controls(); draw(); }, sel.grad);
+    line('Gradient', grad, input('c2', 'color'));
+    line('Outline', input('outline', 'range', {min:0, max:20}), input('oc', 'color'));
+    line('Glow', input('glow', 'range', {min:0, max:60}), input('gc', 'color'));
+  } else {
+    line('Brightness', input('bright', 'range', {min:20, max:180}));
+    line('Saturation', input('sat', 'range', {min:0, max:200}));
+    line('Blur', input('blur', 'range', {min:0, max:20}));
+  }
+}
+function list() {
+  const p = $('layers'); p.innerHTML = '';
+  [...layers].reverse().forEach(l => {
+    const d = document.createElement('div'), n = document.createElement('span');
+    d.className = 'layer' + (l === sel ? ' on' : '') + (l.hidden ? ' off' : ''); d.draggable = true;
+    n.textContent = l.type === 'text' ? l.text : l.name;
+    const th = document.createElement('canvas'); th.width = 96; th.height = 54;
+    const t = th.getContext('2d');
+    if (l.type === 'image') t.drawImage(l.img, 0, 0, 96, 54);
+    else { t.font = '26px "' + l.font + '"'; t.fillStyle = l.c1; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillText(l.text, 48, 27, 90); }
+    d.append(th, n);
+    [['hidden', l.hidden ? 'Show' : 'Hide'], ['locked', l.locked ? 'Unlock' : 'Lock']].forEach(([k, t]) =>
+      d.append(button(t, e => { e.stopPropagation(); l[k] = !l[k]; refresh(); })));
+    d.append(button('✕', e => { e.stopPropagation(); layers = layers.filter(x => x !== l); if (sel === l) sel = null; refresh(); }));
+    d.onclick = () => select(l);
+    d.ondragstart = e => { dragged = l; e.dataTransfer.setData('text/plain', ''); };
+    d.ondrop = e => {
+      if (!dragged) return;
+      e.preventDefault(); e.stopPropagation();
+      const to = layers.indexOf(l); layers.splice(layers.indexOf(dragged), 1); layers.splice(to, 0, dragged); dragged = null; refresh();
+    };
+    d.ondragend = () => dragged = null;
+    p.append(d);
+  });
+}
+function refresh() { list(); controls(); draw(); }
+function select(l) { sel = l; refresh(); }
+const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left)*W/r.width, (e.clientY - r.top)*H/r.height]; };
+const hitAt = (x, y) => [...layers].reverse().find(l => { if (!usable(l)) return false; const b = box(l); return x >= b.x && x <= b.x+b.w && y >= b.y && y <= b.y+b.h; });
+c.onpointerdown = e => {
+  $('menu').hidden = true;
+  if (e.button) return;
+  const [x,y] = pos(e); c.setPointerCapture(e.pointerId);
+  if (usable(sel) && corners(box(sel)).some(([a,b]) => Math.abs(a-x) < 16 && Math.abs(b-y) < 16)) {
+    drag = {resize:true, dist:Math.hypot(x-sel.x, y-sel.y) || 1, size:sel.size};
+    return;
+  }
+  const hit = hitAt(x, y);
+  select(hit || null);
+  if (hit) drag = {dx:hit.x - x, dy:hit.y - y};
+};
+c.onpointermove = e => {
+  if (!drag) return;
+  const [x,y] = pos(e);
+  if (drag.resize) sel.size = Math.max(12, Math.round(drag.size * Math.hypot(x-sel.x, y-sel.y) / drag.dist));
+  else {
+    sel.x = x + drag.dx; sel.y = y + drag.dy;
+    guides = {x:Math.abs(sel.x - W/2) < 12, y:Math.abs(sel.y - H/2) < 12};
+    if (guides.x) sel.x = W/2;
+    if (guides.y) sel.y = H/2;
+  }
+  draw();
+};
+c.onpointerup = c.onpointercancel = () => { drag = null; guides = {}; controls(); draw(); };
+
+function type() {
+  if (!usable(sel) || sel.type !== 'text') return;
+  const el = $('typing'), r = c.getBoundingClientRect(), k = r.width / W, l = sel, b = box(l);
+  const w = Math.max(220, b.w*k + 40);
+  el.value = l.text; el.hidden = false;
+  el.style.cssText = `left:${r.left + l.x*k - w/2}px;top:${r.top + b.y*k}px;width:${w}px;font:${l.size*k}px "${l.font}"`;
+  el.oninput = () => { l.text = el.value; list(); draw(); };
+  el.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') el.blur(); };
+  el.onblur = () => el.hidden = true;
+  el.focus(); el.select();
+}
+c.ondblclick = type;
+c.oncontextmenu = e => {
+  e.preventDefault();
+  const hit = hitAt(...pos(e)), m = $('menu');
+  m.hidden = !hit; if (!hit) return;
+  select(hit);
+  const done = fn => () => { fn(); m.hidden = true; refresh(); };
+  const move = to => () => { layers.splice(layers.indexOf(hit), 1); layers.splice(to(), 0, hit); };
+  m.innerHTML = '';
+  m.append(button('Bring to front', done(move(() => layers.length))), button('Send to back', done(move(() => 0))),
+    button('Duplicate', done(() => { sel = {...hit, x:hit.x + 24, y:hit.y + 24}; layers.push(sel); })),
+    button('Delete', done(() => { layers = layers.filter(l => l !== hit); sel = null; })));
+  m.style.left = Math.min(e.clientX, innerWidth - 160) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - 150) + 'px';
+};
+onkeydown = e => {
+  if (!usable(sel) || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const step = e.shiftKey ? 10 : 1;
+  const d = {ArrowLeft:[-step,0], ArrowRight:[step,0], ArrowUp:[0,-step], ArrowDown:[0,step]}[e.key];
+  if (d) { e.preventDefault(); sel.x += d[0]; sel.y += d[1]; draw(); }
+  if (e.key === 'Delete') { layers = layers.filter(l => l !== sel); select(null); }
+};
+$('addText').onclick = () => { const l = text('New text', W/2, H/2, 90); layers.push(l); select(l); type(); };
+$('addImg').onclick = () => $('file').click();
+function addImage(f) {
+  if (!f || !f.type.startsWith('image/')) return;
+  const img = new Image();
+  img.onload = () => {
+    const ratio = img.naturalHeight / img.naturalWidth;
+    const l = {type:'image', name:f.name, img, ratio, x:W/2, y:H/2, size:Math.round(Math.max(W, H/ratio)), bright:100, sat:100, blur:0};
+    layers.unshift(l); select(l);
+  };
+  img.src = URL.createObjectURL(f);
+}
+$('file').onchange = e => { addImage(e.target.files[0]); e.target.value = ''; };
+ondragover = e => e.preventDefault();
+ondrop = e => { e.preventDefault(); addImage(e.dataTransfer.files[0]); };
+$('templates').onclick = () => alert('Templates are not part of this mockup yet.');
+$('export').onclick = () => { draw(true); c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'cover.png'; a.click(); draw(); }); };
+onresize = fit;
+fit(); refresh();
+</script>
+</body></html>
