@@ -162,9 +162,17 @@ FH.gallery = (function () {
     element.innerHTML = '';
     element.append(el('div', { className: 'new' }, el('h3', { textContent: 'What are you making?' }), types));
     const page = element.firstChild;
-    if (onSet) page.prepend(el('div', { className: 'setStart' },
-      el('button', { type: 'button', textContent: 'Make a set', onclick: () => { newTicket++; onSet(); } }),
-      el('span', { textContent: 'Several matching covers from one template.' })));
+    if (onSet) {
+      // A little stack of covers, so the card reads as "several at once".
+      const stack = el('span', { className: 'stack', ariaHidden: 'true' }, el('i'), el('i'), el('i'));
+      page.prepend(el('div', { className: 'setStart' },
+        el('button', { type: 'button', onclick: () => { newTicket++; onSet(); } }, stack,
+          el('span', { className: 'words' },
+            el('b', { textContent: 'Make a set' }),
+            el('small', { textContent: 'Matching covers for all your libraries at once: list the titles, add your pictures, export them together.' })),
+          el('span', { className: 'go', textContent: 'Start' }))),
+        el('p', { className: 'or', textContent: 'Or make a single piece' }));
+    }
 
     if (type === 'custom') {
       const side = (value, label) => el('input', { type: 'number', value, min: FH.MIN_SIDE, max: FH.MAX_SIDE, ariaLabel: label });

@@ -234,7 +234,19 @@ input.swatch{width:32px;height:26px;flex:none;padding:0;border:1px solid var(--l
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ---- making a set ---- */
-.setStart{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:22px;color:var(--muted)}
+.setStart{margin-bottom:26px}
+.setStart button{width:100%;justify-content:flex-start;gap:22px;padding:20px 24px;text-align:left;white-space:normal;background:var(--accent-soft);border:2px solid var(--accent);border-radius:var(--rc);box-shadow:var(--glow)}
+.setStart button:hover:not(:disabled){background:var(--accent-soft);transform:translateY(-1px)}
+.setStart .stack{position:relative;flex:none;width:84px;height:56px}
+.setStart .stack i{position:absolute;width:64px;height:36px;border:2px solid var(--accent-text);border-radius:5px;background:var(--side)}
+.setStart .stack i:nth-child(1){left:0;top:0;opacity:.45}
+.setStart .stack i:nth-child(2){left:9px;top:9px;opacity:.7}
+.setStart .stack i:nth-child(3){left:18px;top:18px}
+.setStart .words{display:grid;gap:4px;flex:1;min-width:0}
+.setStart b{font-size:20px}
+.setStart small{font-size:13px;color:var(--muted)}
+.setStart .go{flex:none;padding:8px 20px;border-radius:var(--r);background:var(--accent);color:var(--on);font-weight:700}
+.setStart .or{margin:24px 0 0;color:var(--muted)}
 .setForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;align-items:start;margin-bottom:24px}
 .setForm label{display:grid;gap:6px;font-weight:600}
 .setForm textarea{font:inherit;color:inherit;background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;resize:vertical}
