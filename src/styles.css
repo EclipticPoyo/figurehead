@@ -77,3 +77,22 @@ h3{font-size:14px;margin:0 0 10px}
 .toolbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:16px}
 .card{position:relative}
 .tick{position:absolute;top:16px;left:16px;width:18px;height:18px;accent-color:var(--accent);cursor:pointer;z-index:1}
+
+#brandingView .sub{color:#999;margin:0 0 4px;font-size:14px}
+#brandingView .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+#brandingView .panel{background:#17171d;border:1px solid #26262f;border-radius:12px;padding:14px}
+#brandingView .logobar{display:grid;gap:12px;margin:16px 0 24px}
+#brandingView .logobar .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#aaa}
+#brandingView .logodrop{border:1px dashed #3a3a46;border-radius:8px;padding:18px;text-align:center;color:#bbb;font-size:14px;cursor:pointer}
+#brandingView .logodrop.over{outline:2px dashed var(--accent);outline-offset:-6px}
+#brandingView .msg{color:#ff9d7a;min-height:1.2em;margin-top:8px}
+#brandingView .bstage{border-radius:8px;display:grid;place-items:center;padding:12px;min-height:150px}
+#brandingView .bstage.dark{background:repeating-conic-gradient(#101216 0 25%,#181a20 0 50%) 0 0/20px 20px}
+#brandingView .bstage.light{background:repeating-conic-gradient(#f2f2f2 0 25%,#e3e3e3 0 50%) 0 0/20px 20px}
+#brandingView .bstage canvas{display:block;max-width:100%;max-height:260px}
+#brandingView .bstage.small canvas{width:128px;height:128px}
+#brandingView .swatchrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;color:#aaa}
+#brandingView .badge{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#101014;background:#8ee0a0;border-radius:4px;padding:2px 6px}
+#brandingView .hide{display:none}
+#brandingView .actions{margin-top:12px}
+@media(max-width:800px){#brandingView .grid{grid-template-columns:1fr}}

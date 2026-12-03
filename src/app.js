@@ -3,7 +3,7 @@
 
 (function () {
   const $ = id => document.getElementById(id);
-  const VIEWS = { gallery: 'galleryView', new: 'newView', editor: 'editorView' };
+  const VIEWS = { gallery: 'galleryView', branding: 'brandingView', new: 'newView', editor: 'editorView' };
   const memory = new Map(); // pictures of this session, so they still show if saving fails
 
   const getAsset = async id => memory.get(id) || FH.gallery.getAsset(id);
@@ -29,6 +29,7 @@
     $('editorBar').hidden = name !== 'editor';
     $('tabGallery').classList.toggle('on', name === 'gallery');
     $('tabNew').classList.toggle('on', name === 'new');
+    $('tabBranding').classList.toggle('on', name === 'branding');
     if (name !== 'editor') $('warning').hidden = true;
   }
 
@@ -53,6 +54,11 @@
     FH.gallery.showNew($('newView'), async artwork => { await openArtwork(artwork); saver.touch(); await saver.flush(); });
   }
 
+  async function showBranding() {
+    if (await leaveEditor() === false) return;
+    view('branding');
+  }
+
   async function openArtwork(artwork) {
     if (await leaveEditor() === false) return;
     const fresh = await FH.store.get('artworks', artwork.id).catch(() => null) || artwork;
@@ -65,6 +71,8 @@
   }
 
   FH.gallery.mount($('galleryView'), { onOpen: openArtwork, onNew: showNew });
+  FH.branding.mount($('brandingView'));
+  $('tabBranding').onclick = showBranding;
   $('tabGallery').onclick = showGallery;
   $('tabNew').onclick = showNew;
 

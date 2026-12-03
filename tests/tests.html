@@ -11,6 +11,7 @@
 <script src="../src/store.js"></script>
 <script src="../src/templates.js"></script>
 <script src="../src/gallery.js"></script>
+<script src="../src/branding.js"></script>
 <script>
 'use strict';
 const tests = [];
@@ -734,6 +735,65 @@ test('selected_artwork_exports_as_zip', async () => {
     assert(text.includes('One.png') && text.includes('One (2).png') && !text.includes('Two.png'), 'wrong files in the zip');
     assertEqual(saved[0].name, 'figurehead-artwork.zip');
   } finally { FH.saveBlob = real; }
+});
+
+// ---- branding ----
+let brandHost;
+function mountBranding() {
+  if (brandHost) return;
+  brandHost = document.createElement('div');
+  document.body.appendChild(brandHost);
+  FH.branding.mount(brandHost);
+}
+const helm = () => loadImage(window.fixtures.helm);
+const OUTPUTS = [['icon', 536, 536, 'icon-transparent.png'], ['favicon', 256, 256, 'favicon.png'], ['bannerLight', 1302, 378, 'banner-light.png'], ['bannerDark', 1302, 378, 'banner-dark.png'], ['splash', 3840, 2160, 'splash.png']];
+
+test('five_outputs_sizes_and_names', async () => {
+  mountBranding();
+  const img = await helm();
+  for (const [kind, w, h, file] of OUTPUTS) {
+    const out = await blobImage(await FH.branding.renderBlob(kind, FH.branding.defaults(img)));
+    assertEqual([out.naturalWidth, out.naturalHeight, FH.branding.OUT[kind].file], [w, h, file]);
+  }
+  assertEqual(Object.keys(FH.branding.OUT).length, 5);
+});
+
+test('opaque_logo_rejected_old_kept', async () => {
+  mountBranding();
+  const round = makeCanvas(600, 600), x = round.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(300, 300, 250, 0, 7); x.fill();
+  await FH.branding.setLogo(new File([await toBlob(round)], 'ok.png', { type: 'image/png' }));
+  const kept = FH.branding.state().img;
+  assert(kept, 'a good logo was not loaded');
+  await FH.branding.setLogo(new File([await solidBlob(600, 600, '#ffffff')], 'flat.png', { type: 'image/png' }));
+  assert(FH.branding.state().img === kept, 'the old logo was replaced');
+  assert(brandHost.textContent.includes('no transparency'), 'no message');
+  await FH.branding.setLogo(new File(['x'], 'a.txt', { type: 'text/plain' }));
+  assert(brandHost.textContent.includes('That file is not an image.') && FH.branding.state().img === kept, 'text file');
+});
+
+test('empty_name_centres_logo', async () => {
+  const brand = { ...FH.branding.defaults(await helm()), name: '   ' };
+  const out = await blobImage(await FH.branding.renderBlob('bannerLight', brand));
+  const data = imagePixels(out);
+  let left = 1302, right = 0;
+  for (let y = 0; y < 378; y++) for (let x = 0; x < 1302; x++) if (data[(y * 1302 + x) * 4 + 3] > 20) { left = Math.min(left, x); right = Math.max(right, x); }
+  assert(right > left && Math.abs((left + right) / 2 - 651) < 3, `logo spans ${left} to ${right}`);
+});
+
+test('outputs_match_demo', async () => {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:900px;height:600px';
+  await new Promise(res => { frame.onload = res; frame.srcdoc = window.fixtures.demo; document.body.appendChild(frame); });
+  const demo = frame.contentWindow;
+  demo.logoData = window.fixtures.helm;
+  await demo.eval('new Promise(res => { brand.img = new Image(); brand.img.onload = res; brand.img.src = logoData; })');
+  const img = await helm();
+  for (const [kind, w, h] of OUTPUTS) {
+    const theirs = imagePixels(await blobImage(await demo.eval(`renderBrandBlob('${kind}', brand)`)));
+    const ours = imagePixels(await blobImage(await FH.branding.renderBlob(kind, FH.branding.defaults(img))));
+    assert(sameData(theirs, ours), kind + ' differs from the demo');
+  }
+  frame.remove();
 });
 
 // ---- runner ----

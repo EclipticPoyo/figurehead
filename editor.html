@@ -7,7 +7,7 @@
 </head><body>
 <header>
   <b>Figurehead</b>
-  <nav><button id="tabGallery">My artwork</button><button id="tabNew">+ New</button></nav>
+  <nav><button id="tabGallery">My artwork</button><button id="tabBranding">Branding</button><button id="tabNew">+ New</button></nav>
   <div class="editorbar" id="editorBar" hidden>
     <input type="text" id="artName" maxlength="60" aria-label="Artwork name">
     <span id="status" role="status"></span>
@@ -20,6 +20,7 @@
 <div id="warning" role="alert" hidden>This artwork is open in another tab. Saving in one overwrites the other, so close one of them.</div>
 <section id="galleryView" class="page"></section>
 <section id="newView" class="page" hidden></section>
+<section id="brandingView" class="page" hidden></section>
 <main id="editorView" hidden>
   <aside id="left">
     <div class="add"><button id="addText">+ Text</button><button id="addImage">+ Image</button><button id="addFade">+ Fade</button></div>
@@ -40,5 +41,6 @@
 <script src="src/store.js"></script>
 <script src="src/templates.js"></script>
 <script src="src/gallery.js"></script>
+<script src="src/branding.js"></script>
 <script src="src/app.js"></script>
 </body></html>
