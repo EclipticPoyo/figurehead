@@ -53,7 +53,7 @@ The strip also adds, renames, reorders and removes covers. **Detach** turns one 
 
 ## Send to Jellyfin
 
-Covers that are 16:9 (the Cover and Thumbnail sizes) can go straight to your libraries. This is in the editor, in a downloaded copy for now.
+Covers that are 16:9 (the Cover and Thumbnail sizes) can go straight to your libraries.
 
 1. Press **Send to Jellyfin** and enter your server address. It must start with `https://`.
 2. In Jellyfin, open your user menu → **Quick Connect** and enter the code shown. Check that the server named above the code is yours. Quick Connect must be enabled, and the account must be an administrator.

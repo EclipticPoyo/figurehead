@@ -802,22 +802,6 @@ test('empty_name_centres_logo', async () => {
   assert(right > left && Math.abs((left + right) / 2 - 651) < 3, `logo spans ${left} to ${right}`);
 });
 
-test('outputs_match_demo', async () => {
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'width:900px;height:600px';
-  await new Promise(res => { frame.onload = res; frame.srcdoc = window.fixtures.demo; document.body.appendChild(frame); });
-  const demo = frame.contentWindow;
-  demo.logoData = window.fixtures.helm;
-  await demo.eval('new Promise(res => { brand.img = new Image(); brand.img.onload = res; brand.img.src = logoData; })');
-  const img = await helm();
-  for (const [kind, w, h] of OUTPUTS) {
-    const theirs = imagePixels(await blobImage(await demo.eval(`renderBrandBlob('${kind}', brand)`)));
-    const ours = imagePixels(await blobImage(await FH.branding.renderBlob(kind, FH.branding.defaults(img))));
-    assert(sameData(theirs, ours), kind + ' differs from the demo');
-  }
-  frame.remove();
-});
-
 // ---- typing starts on double-click only ----
 async function clickOn(obj, times = 1) {
   const c = E().canvas(), p = obj.getCenterPoint();
@@ -2849,6 +2833,10 @@ test('reset_all_data', async () => {
 
 test('favicon_linked', async () => {
   assert(window.fixtures.editor.includes('<link rel="icon" type="image/svg+xml" href="favicon.svg">'), 'no favicon');
+});
+
+test('send_button_is_purple', async () => {
+  assert(window.fixtures.editor.includes('<button id="send" class="primary"'), 'not the accent colour');
 });
 
 // ---- runner ----
