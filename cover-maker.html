@@ -75,7 +75,6 @@ input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;bord
     <div class="row">
       <label>Server name <input type="text" id="brandName" value="Helm" maxlength="40"></label>
       <label>Logo colour <input type="color" id="brandColour" value="#ffffff"></label>
-      <button id="exportBranding" class="primary" disabled>Export branding (.zip)</button>
     </div>
     <div class="msg" id="logoMsg"></div>
     <input type="file" accept="image/*" id="logoFile" hidden>
@@ -322,6 +321,11 @@ function makeZip(files) { // files: [{name, data: Uint8Array}]
 const panels = [];
 const grid = document.getElementById('grid');
 const exportAllBtn = document.getElementById('exportAll');
+let currentTab = 'covers';
+// One header button: "Export all" exports the covers or the branding set, depending on the active tab.
+function syncExportAll() {
+  exportAllBtn.disabled = currentTab === 'covers' ? !panels.some(p => p.s.img) : !brand.img;
+}
 
 TITLES.forEach(title => {
   const s = { img: null, px: .5, py: .5, zoom: 1, fade: .85 };
@@ -348,7 +352,7 @@ TITLES.forEach(title => {
     const img = new Image();
     img.onload = () => {
       s.img = img; s.px = s.py = .5; s.zoom = 1; el.querySelector('.zoom').value = 1;
-      prompt.classList.add('hide'); expBtn.disabled = false; exportAllBtn.disabled = false; redraw();
+      prompt.classList.add('hide'); expBtn.disabled = false; syncExportAll(); redraw();
       if (img.naturalWidth < W || img.naturalHeight < H) msg.textContent = `Image is ${img.naturalWidth}×${img.naturalHeight}; it will be scaled up to fill 1920×1080.`;
     };
     img.onerror = () => { msg.textContent = 'Could not read that image.'; };
@@ -386,14 +390,14 @@ TITLES.forEach(title => {
   redraw();
 });
 
-exportAllBtn.onclick = async () => {
+async function exportCoversZip() {
   const files = [];
   for (const p of panels) if (p.s.img) {
     const b = await renderBlob(p.s, p.title);
     files.push({ name: p.title + '.png', data: new Uint8Array(await b.arrayBuffer()) });
   }
   if (files.length) saveBlob(makeZip(files), 'Jellyfin-Covers.zip');
-};
+}
 const textSize = document.getElementById('textSize'), textBright = document.getElementById('textBright');
 function applyText() {
   TEXT.size = +textSize.value; TEXT.bright = +textBright.value;
@@ -405,7 +409,6 @@ document.getElementById('textReset').onclick = () => { textSize.value = 1; textB
 // ---- Server branding section ----
 const brand = { img: null, name: 'Helm', colour: '#ffffff', over: { icon: null, favicon: null, bannerLight: null, bannerDark: null, tile: null } };
 const brandGrid = document.getElementById('brandGrid'), logoMsg = document.getElementById('logoMsg');
-const exportBrandingBtn = document.getElementById('exportBranding');
 const brandPanels = {};
 
 Object.keys(BRAND_OUT).forEach(kind => {
@@ -447,7 +450,7 @@ function redrawBranding() {
     }
     p.btn.disabled = !brand.img;
   }
-  exportBrandingBtn.disabled = !brand.img;
+  syncExportAll();
   const bad = [];
   if (contrast(res.icon.hex, LIGHT_PAGE) < 3) bad.push('light');
   if (contrast(res.icon.hex, DARK_PAGE) < 3) bad.push('dark');
@@ -471,14 +474,15 @@ logoDrop.addEventListener('dragleave', () => logoDrop.classList.remove('over'));
 logoDrop.addEventListener('drop', e => { e.preventDefault(); logoDrop.classList.remove('over'); setLogo(e.dataTransfer.files[0]); });
 document.getElementById('brandName').oninput = e => { brand.name = e.target.value; redrawBranding(); };
 document.getElementById('brandColour').oninput = e => { brand.colour = e.target.value; redrawBranding(); };
-exportBrandingBtn.onclick = async () => {
+async function exportBrandingZip() {
   const files = [];
   for (const kind of Object.keys(BRAND_OUT)) {
     const b = await renderBrandBlob(kind, brand);
     files.push({ name: BRAND_OUT[kind].file, data: new Uint8Array(await b.arrayBuffer()) });
   }
   saveBlob(makeZip(files), 'Jellyfin-Branding.zip');
-};
+}
+exportAllBtn.onclick = () => currentTab === 'covers' ? exportCoversZip() : exportBrandingZip();
 
 // ---- Tabs (menu) ----
 function showTab(name) {
@@ -487,7 +491,7 @@ function showTab(name) {
     document.getElementById(t).hidden = t !== name;
     document.getElementById('tab-' + t).setAttribute('aria-selected', String(t === name));
   }
-  exportAllBtn.style.display = name === 'covers' ? '' : 'none'; // zip of covers only belongs on the covers tab
+  currentTab = name; syncExportAll();
   try { history.replaceState(null, '', '#' + name); } catch (e) {}
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));

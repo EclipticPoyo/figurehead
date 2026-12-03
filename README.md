@@ -18,7 +18,7 @@ Make matching Jellyfin images from your own artwork, in your browser:
 
 1. Drop in your logo and type your server name.
 2. Pick a colour. Each output gets a readable version automatically (marked **auto**); click a swatch to override it.
-3. Export each image, or **Export branding (.zip)**.
+3. Export each image, or **Export all (.zip)** at the top.
 
 | Output | Size | Use |
 | --- | --- | --- |
