@@ -129,7 +129,7 @@ function drawCover(ctx, w, h, s, title) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  // Text size/brightness are shared by all four covers so they stay matching; the text stays anchored bottom-left.
+  // Text size/brightness are shared by all covers so they stay matching; the text stays anchored bottom-left.
   const t = k * TEXT.size, v = Math.round(255 * TEXT.bright);
   ctx.fillStyle = `rgb(${v},${v},${v})`;
   ctx.textBaseline = 'alphabetic';
@@ -371,8 +371,11 @@ function syncExportAll() {
 // Updates every cover's export button, since one title can change another's number.
 // Returns each panel's file name, or null if it can't be exported.
 function refreshCovers() {
-  const names = exportNames(panels.map(p => p.title));
-  return panels.map((p, i) => { p.update(names[i]); return p.s.img ? names[i] : null; });
+  // Empty custom covers are numbered last, so they don't claim a name from one that can be exported.
+  const empty = p => p.custom && !p.s.img;
+  const order = [...panels.filter(p => !empty(p)), ...panels.filter(empty)];
+  const names = exportNames(order.map(p => p.title));
+  return panels.map(p => { const name = names[order.indexOf(p)]; p.update(name); return p.s.img ? name : null; });
 }
 
 // fixedTitle is null for a custom cover, whose title comes from its text box.
@@ -403,7 +406,7 @@ function addPanel(parent, fixedTitle) {
     update(name) {
       expBtn.textContent = name ? `Export ${name}` : 'Export';
       expBtn.disabled = !(s.img && name);
-      msg.textContent = [note, s.img && !name ? 'Add a title to export.' : ''].filter(Boolean).join(' ');
+      msg.textContent = [note, s.img && !name ? (panel.title.trim() ? "That title can't be used as a file name. Add letters or numbers." : 'Add a title to export.') : ''].filter(Boolean).join(' ');
     },
   };
   const redraw = panel.redraw;
@@ -459,7 +462,10 @@ function addPanel(parent, fixedTitle) {
   syncExportAll();
 }
 TITLES.forEach(title => addPanel(grid, title));
-document.getElementById('addCover').onclick = () => addPanel(document.getElementById('customGrid'), null);
+document.getElementById('addCover').onclick = () => {
+  addPanel(document.getElementById('customGrid'), null);
+  document.querySelector('#customGrid .panel:last-child input.title').focus();
+};
 
 async function exportCoversZip() {
   const files = [];
