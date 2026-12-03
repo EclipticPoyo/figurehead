@@ -358,6 +358,24 @@ FH.panel = (function () {
 
   const sections = { text, image, fade, shape };
 
+  // Line items up, or space them out. One item lines up with the artwork.
+  function arrange(count) {
+    heading('Arrange');
+    const bar = items => {
+      const box = el('div', { className: 'segmented arrange' });
+      for (const [how, title, disabled] of items) {
+        const b = el('button', { type: 'button', title, ariaLabel: title, disabled: !!disabled, onclick: () => FH.editor.align(how) });
+        b.dataset.how = how;
+        b.append(FH.icon(how));
+        box.appendChild(b);
+      }
+      return box;
+    };
+    row('Align', bar([['left', 'Align left edges'], ['centre', 'Centre across'], ['right', 'Align right edges']]));
+    row('', bar([['top', 'Align top edges'], ['middle', 'Centre up and down'], ['bottom', 'Align bottom edges']]));
+    if (count > 1) row('Spread', bar([['across', 'Space evenly across', count < 3], ['down', 'Space evenly down', count < 3]]));
+  }
+
   function several(chosen) {
     heading(`${chosen.length} items selected`);
     add(el('p', { className: 'empty', textContent: 'Drag to move them together, or drag a corner to resize them.' }));
@@ -366,6 +384,7 @@ FH.panel = (function () {
     const buttons = el('div', { className: 'actions' });
     buttons.append(action('Duplicate', 'copy', FH.editor.duplicateMany), action('Delete', 'trash', FH.editor.removeMany));
     add(buttons);
+    arrange(chosen.length);
   }
 
   function show(layer) {
@@ -380,6 +399,8 @@ FH.panel = (function () {
     if (sections[layer.type]) sections[layer.type]();
     body = null;
     row('Angle', range('angle', 0, 359)).classList.add('turn');
+    arrange(1);
+    body = null;
   }
 
   function mount(element) {

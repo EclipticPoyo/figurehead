@@ -25,6 +25,14 @@
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     pencil: '<path d="m4 20 1-4L16 5l3 3L8 19ZM14 7l3 3"/>',
     chevron: '<path d="m6 9 6 6 6-6"/>',
+    left: '<path d="M4 3v18M8 7h11v4H8zM8 14h7v4H8z"/>',
+    centre: '<path d="M12 3v18M6 7h12v4H6zM8 14h8v4H8z"/>',
+    right: '<path d="M20 3v18M5 7h11v4H5zM9 14h7v4H9z"/>',
+    top: '<path d="M3 4h18M7 8v11h4V8zM14 8v7h4V8z"/>',
+    middle: '<path d="M3 12h18M7 6v12h4V6zM14 8v8h4V8z"/>',
+    bottom: '<path d="M3 20h18M7 5v11h4V5zM14 9v7h4V9z"/>',
+    across: '<path d="M4 3v18M20 3v18M10 8h4v8h-4z"/>',
+    down: '<path d="M3 4h18M3 20h18M8 10h8v4H8z"/>',
   };
   const NS = 'http://www.w3.org/2000/svg';
   FH.icon = name => {

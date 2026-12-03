@@ -346,6 +346,20 @@ FH.editor = (function () {
     });
   }
 
+  function align(how) {
+    const chosen = picks.map(find).filter(l => l && !l.locked && !l.hidden);
+    if (!chosen.length) return;
+    canvas.discardActiveObject(); // objects in a selection measure themselves from its middle
+    const boxes = chosen.map(l => objectFor(l.id)).filter(Boolean).map(o => { o.setCoords(); return { id: o.layerId, ...o.getBoundingRect() }; });
+    const moved = FH.align.moves(boxes, how, artwork);
+    change(() => {
+      artwork.scene.layers = layers().map(l => {
+        const m = moved.get(l.id);
+        return m ? { ...l, x: tidy(l.x + m.dx), y: tidy(l.y + m.dy) } : l;
+      });
+    });
+  }
+
   // ---- images ----
   async function addImage(file, slotId) {
     if (!file || !file.type.startsWith('image/')) throw new Error('That file is not an image.');
@@ -874,7 +888,7 @@ FH.editor = (function () {
   }
 
   return {
-    mount, open, fit, zoomTo, copy, paste, addImage, slotAt, pan, panning: () => panId, select, selectMany, add, update, remove, removeMany, reorder, duplicate, duplicateMany, startTyping, commit,
+    mount, open, fit, zoomTo, copy, paste, align, addImage, slotAt, pan, panning: () => panId, select, selectMany, add, update, remove, removeMany, reorder, duplicate, duplicateMany, startTyping, commit,
     selection: () => [...picks],
     close: () => {
       const active = canvas.getActiveObject();
