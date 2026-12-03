@@ -46,6 +46,8 @@ nav{display:flex;gap:2px;padding:3px;background:var(--raise);border-radius:12px}
 nav button{border-color:transparent;background:transparent;color:var(--muted);padding:5px 13px;border-radius:9px}
 nav button:hover:not(:disabled){color:var(--text)}
 nav button.on,nav button.on:hover:not(:disabled){background:var(--side);border-color:var(--line);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+nav #tabNew,nav #tabNew.on{background:var(--accent);border-color:var(--accent);color:var(--on);box-shadow:var(--glow)}
+nav #tabNew:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover);color:var(--on)}
 .editorbar{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;margin-left:8px}
 #artName{width:auto;field-sizing:content;min-width:80px;max-width:280px;font-weight:600;background:transparent;border-color:transparent}
 #artName:hover{border-color:var(--line)}
