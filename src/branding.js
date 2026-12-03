@@ -303,7 +303,11 @@ FH.branding = (function () {
 
     swatchAll();
     const font = $('#brandFont');
-    FONT_LIST.forEach(f => font.add(new Option(f.name, f.name)));
+    for (const f of FONT_LIST) {
+      let group = font.lastElementChild;
+      if (!group || group.label !== f.group) font.append(group = Object.assign(document.createElement('optgroup'), { label: f.group }));
+      group.append(new Option(f.name, f.name));
+    }
     font.value = FONT.banner;
     font.onchange = async () => { FONT.banner = font.value; remember(); await fontsReady(); redraw(); };
     const drop = $('#logoDrop'), file = $('#logoFile');
