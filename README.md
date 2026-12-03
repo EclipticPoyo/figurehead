@@ -6,7 +6,7 @@ Make four matching 1920×1080 covers for your Jellyfin libraries (Movies, Series
 
 ## How to use
 
-1. Drop an image onto each library panel, or click **Choose image**.
+1. On the **Library covers** tab, drop an image onto each library panel, or click **Choose image**.
 2. Drag to position it, and use the sliders to zoom and set the fade strength.
 3. Click **Export all (.zip)** for `Movies.png`, `Series.png`, `Anime.png` and `Music.png`, or export one panel at a time.
 4. In Jellyfin, open a library, choose **Edit images**, and upload the matching PNG.
@@ -15,7 +15,7 @@ The **Cover text** sliders at the top change the size and brightness of the titl
 
 ## Server branding
 
-1. Drop your logo into the **Server branding** section and type your server name (default "Helm").
+1. Open the **Server branding** tab and drop your logo in and type your server name (default "Helm").
 2. Pick the logo colour (default white). Each output auto-picks a readable version of it: same hue, adjusted lightness, with an **auto** badge when it changed. Click a swatch to override; **reset to auto** undoes it.
 3. Export each image, or **Export branding (.zip)** for `icon-transparent.png` (536×536), `favicon.png` (256×256), `banner-light.png` and `banner-dark.png` (1302×378).
 4. In Jellyfin, upload them under Dashboard → General → Branding. Banner Light is for dark mode, Banner Dark is for light mode.

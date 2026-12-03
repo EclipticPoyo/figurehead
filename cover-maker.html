@@ -25,7 +25,11 @@ canvas.drag{cursor:grabbing}
 .controls input[type=range]{width:100%}
 .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .msg{color:#ff9d7a;font-size:13px;min-height:1.2em;margin-top:8px}
-h2{margin:40px 0 4px;font-weight:800;font-size:22px}
+.tabs{display:flex;gap:6px;margin:0 0 20px;border-bottom:1px solid #26262f}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 16px;color:#999;font-size:14px}
+.tabs button:hover:not(:disabled){background:none;color:#eee}
+.tabs button[aria-selected=true]{color:#fff;border-bottom-color:#5b7cff}
+section[hidden]{display:none}
 .textctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px;color:#aaa;margin:0 0 20px}
 .textctl label{display:flex;gap:8px;align-items:center}
 .logobar{display:grid;grid-template-columns:1fr;gap:12px;margin:16px 0 24px}
@@ -46,9 +50,15 @@ input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;bord
 </style></head><body>
 <header>
   <div><h1>Jellyfin Branding Studio</h1>
-  <p class="sub">Library covers: drop an image on each library, drag to position it, then export 1920×1080 PNGs. Server branding is further down.</p></div>
+  <p class="sub">Library covers and server branding, made from your own images.</p></div>
   <button class="primary" id="exportAll" disabled>Export all (.zip)</button>
 </header>
+<nav class="tabs" role="tablist">
+  <button role="tab" id="tab-covers" data-tab="covers" aria-selected="true">Library covers</button>
+  <button role="tab" id="tab-branding" data-tab="branding" aria-selected="false">Server branding</button>
+</nav>
+<section id="covers">
+<p class="sub">Drop an image on each library, drag to position it, then export 1920×1080 PNGs.</p>
 <div class="textctl">
   <strong>Cover text (all four covers)</strong>
   <label>Size <input type="range" id="textSize" min="0.5" max="1.6" step="0.01" value="1"></label>
@@ -56,9 +66,9 @@ input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;bord
   <button id="textReset">Reset text</button>
 </div>
 <div class="grid" id="grid"></div>
+</section>
 
-<section id="branding">
-  <h2>Server branding</h2>
+<section id="branding" hidden>
   <p class="sub">Give it one logo and a server name; it makes the four images Jellyfin's branding settings ask for.</p>
   <div class="panel logobar">
     <div class="logodrop" id="logoDrop">Drop your logo here or click to choose<br><small>Square, transparent, single-colour PNG of at least 1024×1024 (or an SVG), filling its canvas with only a small margin.</small></div>
@@ -466,6 +476,19 @@ exportBrandingBtn.onclick = async () => {
   }
   saveBlob(makeZip(files), 'Jellyfin-Branding.zip');
 };
+
+// ---- Tabs (menu) ----
+function showTab(name) {
+  if (name !== 'covers' && name !== 'branding') name = 'covers';
+  for (const t of ['covers', 'branding']) {
+    document.getElementById(t).hidden = t !== name;
+    document.getElementById('tab-' + t).setAttribute('aria-selected', String(t === name));
+  }
+  exportAllBtn.style.display = name === 'covers' ? '' : 'none'; // zip of covers only belongs on the covers tab
+  try { history.replaceState(null, '', '#' + name); } catch (e) {}
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+showTab(location.hash.slice(1));
 
 redrawBranding();
 fontsReady().then(() => { panels.forEach(p => p.redraw()); redrawBranding(); });
