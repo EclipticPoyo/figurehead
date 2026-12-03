@@ -2,7 +2,7 @@
 'use strict';
 window.FH = window.FH || {};
 
-FH.TYPES = { cover: { w: 1920, h: 1080 }, poster: { w: 1000, h: 1500 }, banner: { w: 1000, h: 185 }, custom: { w: 1920, h: 1080 } };
+FH.TYPES = { cover: { w: 1920, h: 1080 }, poster: { w: 1000, h: 1500 }, banner: { w: 1000, h: 185 }, square: { w: 1000, h: 1000 }, thumbnail: { w: 1280, h: 720 }, custom: { w: 1920, h: 1080 } };
 FH.MIN_SIDE = 16;
 FH.MAX_SIDE = 8000;
 FH.FONTS = [

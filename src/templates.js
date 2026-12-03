@@ -132,6 +132,28 @@ FH.templates = (function () {
       filmTitle(1335, { align: 'left', x: 60, size: 190, spacing: 2, fill: { c1: '#ffcf33' } }),
       ...credits(1405, { align: 'left', x: 60 }),
     ], '#111111'),
+    make('square', 'classic', 'Classic', [
+      full(1000, 1000),
+      bottomFade(1000, 1000, 0.6),
+      line(810, { name: 'Browse', text: 'BROWSE', font: 'Inter', size: 30, spacing: 9, align: 'left', x: 64, fill: { c1: '#f2f2f2' }, shadow: soft }),
+      title(935, { x: 60, size: 140 }),
+    ]),
+    make('square', 'centred', 'Centred', [
+      full(1000, 1000),
+      box(0, 0, 1000, 1000, '#000000', { opacity: 0.35, locked: true }),
+      title(550, { align: 'center', x: 500, size: 170, spacing: 8 }),
+    ]),
+    make('thumbnail', 'classic', 'Classic', [
+      full(1280, 720),
+      bottomFade(1280, 720, 0.65),
+      line(540, { name: 'Browse', text: 'EPISODE', font: 'Inter', size: 24, spacing: 7, align: 'left', x: 50, fill: { c1: '#f2f2f2' }, shadow: soft }),
+      title(670, { text: 'TITLE', x: 46, size: 130 }),
+    ]),
+    make('thumbnail', 'centred', 'Centred', [
+      full(1280, 720),
+      box(0, 0, 1280, 720, '#000000', { opacity: 0.3, locked: true }),
+      title(405, { text: 'TITLE', align: 'center', x: 640, size: 150, spacing: 8 }),
+    ]),
     make('banner', 'left', 'Left title', [
       full(1000, 185),
       sideFade(1000, 185, 750, 0.88),

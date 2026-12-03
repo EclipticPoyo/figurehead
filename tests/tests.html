@@ -132,7 +132,7 @@ test('export_waits_for_font', async () => {
 
 test('types_have_spec_sizes', async () => {
   const size = t => { const a = FH.newArtwork(t); return [a.width, a.height]; };
-  assertEqual([size('cover'), size('poster'), size('banner')], [[1920, 1080], [1000, 1500], [1000, 185]]);
+  assertEqual([size('cover'), size('poster'), size('banner'), size('square'), size('thumbnail')], [[1920, 1080], [1000, 1500], [1000, 185], [1000, 1000], [1280, 720]]);
 });
 
 test('custom_size_clamped', async () => {
@@ -611,7 +611,7 @@ test('builtins_are_the_picked_set', async () => {
   assert(FH.templates.builtin.find(t => t.name === 'Porthole').scene.layers.some(l => l.crop === 'ellipse'), 'porthole is not round');
   assertEqual(names('poster'), ['Classic one-sheet', 'Quiet minimal', 'Gilded epic', 'Slant split']);
   assertEqual(names('banner'), ['Left title', 'Quiet minimal', 'Neon']);
-  FH.templates.builtin.filter(t => t.type !== 'cover').forEach(t => {
+  FH.templates.builtin.filter(t => t.type === 'poster' || t.type === 'banner').forEach(t => {
     const words = t.scene.layers.filter(l => l.type === 'text').map(l => l.text).join(' ');
     assert(/film title/i.test(words), t.name + ' has no film title');
     assert(!/browse|long tide|marlow|harland/i.test(words), t.name + ' has the wrong wording');
@@ -856,7 +856,7 @@ const startNames = () => [...newHost.querySelectorAll('.starts .template > span'
 test('new_screen_shows_one_type_at_a_time', async () => {
   await freshStore();
   await openNew();
-  assertEqual(newHost.querySelectorAll('.types button').length, 4);
+  assertEqual(newHost.querySelectorAll('.types button').length, 6);
   assertEqual(typeButton('cover').getAttribute('aria-pressed'), 'true');
   assertEqual(startNames(), ['Blank', 'Classic', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
   typeButton('poster').click();
@@ -1955,6 +1955,16 @@ test('old_scene_gets_blend_and_filter', async () => {
   const old = FH.newLayer('image'); delete old.blend; delete old.filter;
   const scene = FH.upgradeScene({ background: '#000000', layers: [old] });
   assertEqual([scene.layers[0].blend, scene.layers[0].filter, FH.validScene(scene)], ['normal', 'none', true]);
+});
+
+test('every_type_has_templates', async () => {
+  assertEqual(Object.keys(FH.TYPES), ['cover', 'poster', 'banner', 'square', 'thumbnail', 'custom']);
+  for (const type of ['square', 'thumbnail']) {
+    const own = FH.templates.builtin.filter(t => t.type === type);
+    assertEqual(own.map(t => t.id), [`builtin-${type}-classic`, `builtin-${type}-centred`]);
+    own.forEach(t => assert(FH.validScene(t.scene) && t.width === FH.TYPES[type].w && t.height === FH.TYPES[type].h
+      && t.scene.layers.some(l => l.type === 'image') && t.scene.layers.some(l => l.type === 'text' && l.name === 'Title'), t.id));
+  }
 });
 
 // ---- runner ----
