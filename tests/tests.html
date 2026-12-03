@@ -1585,6 +1585,24 @@ test('clicking_an_empty_slot_asks_for_a_picture_even_through_a_fade', async () =
   assertEqual([picks.slice(), picked()], [[], [a.id]]);
 });
 
+test('every_builtin_slot_can_be_clicked', async () => {
+  await slotEditor([]);
+  const missed = [];
+  for (const t of FH.templates.builtin) {
+    const made = FH.templates.instantiate(t);
+    await openEditor(t.type, made.scene.layers);
+    const slot = made.scene.layers.find(l => l.type === 'image');
+    picks.length = 0;
+    await click([slot.x + slot.w * 0.38, slot.y - slot.h * 0.3]);
+    if (picks[0] !== slot.id || E().selection().length) missed.push(t.type + ' ' + t.name);
+  }
+  assertEqual(missed, []);
+});
+
+test('builtin_angles_fit_the_slider', async () => {
+  FH.templates.builtin.forEach(t => t.scene.layers.forEach(l => assert(l.angle >= 0 && l.angle < 360, t.name + ' angle ' + l.angle)));
+});
+
 test('dragging_on_an_empty_slot_draws_a_box', async () => {
   const slot = emptySlot({ x: 600, y: 500, w: 900, h: 700 }), a = box(400, 300);
   await slotEditor([slot, a]);

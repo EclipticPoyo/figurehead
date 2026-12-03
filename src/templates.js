@@ -17,7 +17,7 @@ FH.templates = (function () {
   const sideFade = (w, h, reach, opacity) => fade({ x: reach / 2, y: h / 2, w: reach, h, opacity, from: 'left' });
   const picture = (left, top, w, h, o) => image({ x: left + w / 2, y: top + h / 2, w, h, ...o });
   const box = (left, top, w, h, colour, o) => FH.newLayer('shape', { name: 'Rectangle', x: left + w / 2, y: top + h / 2, w, h, fill: { c1: colour }, ...o });
-  const circle = (x, y, size, colour) => FH.newLayer('shape', { name: 'Circle', shape: 'ellipse', x, y, w: size, h: size, fill: { c1: colour } });
+  const circle = (x, y, size, colour) => FH.newLayer('shape', { name: 'Circle', locked: true, shape: 'ellipse', x, y, w: size, h: size, fill: { c1: colour } });
   // Text placed by its baseline: Fabric centres a line of text this far above it.
   const line = (baseline, o) => text({ y: Math.round(baseline - o.size * 0.314), ...o });
   const title = (baseline, o) => line(baseline, { name: 'Title', text: 'MOVIES', font: 'Anton', size: 190, spacing: 4, align: 'left', x: 70, ...o });
@@ -69,7 +69,7 @@ FH.templates = (function () {
     ]),
     make('cover', 'giant', 'Giant type', [
       full(1920, 1080),
-      box(0, 0, 1920, 1080, '#000000', { opacity: 0.35 }),
+      box(0, 0, 1920, 1080, '#000000', { opacity: 0.35, locked: true }),
       title(840, { align: 'center', x: 960, size: 600, spacing: 8, fill: { c1: '#f2f2f2' } }),
     ]),
     make('cover', 'porthole', 'Porthole', [
@@ -83,11 +83,11 @@ FH.templates = (function () {
       full(1920, 1080),
       box(-300, 0, 920, 1080, '#0e7c7b', { slant: 10.5, opacity: 0.94 }),
       box(440, 0, 260, 1080, '#ffffff', { slant: 10.5 }),
-      text({ name: 'Title', text: 'MOVIES', font: 'Oswald', size: 210, spacing: 10, angle: -90, x: 234, y: 660 }),
+      text({ name: 'Title', text: 'MOVIES', font: 'Oswald', size: 210, spacing: 10, angle: 270, x: 234, y: 660 }),
     ]),
     make('cover', 'quiet-centre', 'Quiet centre', [
       full(1920, 1080),
-      box(0, 0, 1920, 1080, '#000000', { opacity: 0.3 }),
+      box(0, 0, 1920, 1080, '#000000', { opacity: 0.3, locked: true }),
       title(580, { align: 'center', x: 960, font: 'Inter', size: 110, spacing: 42 }),
     ]),
     make('cover', 'small-corner', 'Small corner', [
@@ -110,13 +110,13 @@ FH.templates = (function () {
     ]),
     make('poster', 'quiet', 'Quiet minimal', [
       full(1000, 1500),
-      box(0, 0, 1000, 1500, '#000000', { opacity: 0.2 }),
+      box(0, 0, 1000, 1500, '#000000', { opacity: 0.2, locked: true }),
       filmTitle(170, { font: 'Inter', size: 56, spacing: 22 }),
       words(1430, 'Release', 'COMING SOON', { font: 'Inter', size: 26, spacing: 12 }),
     ]),
     make('poster', 'gilded', 'Gilded epic', [
       full(1000, 1500),
-      box(0, 0, 1000, 1500, '#0b0805', { opacity: 0.45 }),
+      box(0, 0, 1000, 1500, '#0b0805', { opacity: 0.45, locked: true }),
       box(40, 40, 920, 4, gold),
       box(40, 1456, 920, 4, gold),
       box(40, 44, 4, 1412, gold),
@@ -127,8 +127,8 @@ FH.templates = (function () {
     ]),
     make('poster', 'slant', 'Slant split', [
       picture(0, 0, 1000, 1150),
-      box(586 - 600, 1401 - 400, 1200, 800, '#111111', { angle: -12.4 }),
-      box(500 - 550, 1047 - 17, 1100, 34, '#ffcf33', { angle: -12.4 }),
+      box(586 - 600, 1401 - 400, 1200, 800, '#111111', { angle: 347.6 }),
+      box(500 - 550, 1047 - 17, 1100, 34, '#ffcf33', { angle: 347.6 }),
       filmTitle(1335, { align: 'left', x: 60, size: 190, spacing: 2, fill: { c1: '#ffcf33' } }),
       ...credits(1405, { align: 'left', x: 60 }),
     ], '#111111'),
@@ -140,12 +140,12 @@ FH.templates = (function () {
     ]),
     make('banner', 'quiet', 'Quiet minimal', [
       full(1000, 185),
-      box(0, 0, 1000, 185, '#000000', { opacity: 0.35 }),
+      box(0, 0, 1000, 185, '#000000', { opacity: 0.35, locked: true }),
       filmTitle(108, { font: 'Inter', size: 42, spacing: 18 }),
     ]),
     make('banner', 'neon', 'Neon', [
       full(1000, 185),
-      box(0, 0, 1000, 185, '#090320', { opacity: 0.62 }),
+      box(0, 0, 1000, 185, '#090320', { opacity: 0.62, locked: true }),
       filmTitle(134, { font: 'Bebas Neue', size: 120, spacing: 10, glow: { blur: 28, color: '#ff2fd0' } }),
     ]),
   ];
