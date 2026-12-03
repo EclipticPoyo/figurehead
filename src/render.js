@@ -132,13 +132,27 @@ function slotObject(l) {
 }
 
 // The picture always covers its frame; px and py say which part of the overflow shows.
+FH.coverRect = function (iw, ih, fw, fh, zoom, px, py) {
+  const scale = Math.max(fw / iw, fh / ih) * Math.max(1, zoom);
+  const sw = fw / scale, sh = fh / scale;
+  return { sx: (iw - sw) * px, sy: (ih - sh) * py, sw, sh, scale };
+};
+
+// A frame that crops its picture while being drawn, so resizing it never stretches the picture, even mid-drag.
+FH.Frame = class extends fabric.Rect {
+  _render(ctx) {
+    const el = this.picture, kx = Math.abs(this.scaleX) || 1, ky = Math.abs(this.scaleY) || 1;
+    const w = this.width * kx, h = this.height * ky;
+    const r = FH.coverRect(el.naturalWidth || el.width, el.naturalHeight || el.height, w, h, this.zoom, this.px, this.py);
+    ctx.save();
+    ctx.scale(1 / kx, 1 / ky);
+    ctx.drawImage(el, r.sx, r.sy, r.sw, r.sh, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+};
+
 function imageObject(l, el) {
-  const iw = el.naturalWidth || el.width, ih = el.naturalHeight || el.height;
-  const scale = Math.max(l.w / iw, l.h / ih) * Math.max(1, l.zoom);
-  const w = l.w / scale, h = l.h / scale;
-  const img = new fabric.FabricImage(el, { ...centred(l), strokeWidth: 0 });
-  img.set({ width: w, height: h, cropX: (iw - w) * l.px, cropY: (ih - h) * l.py, scaleX: scale, scaleY: scale });
-  return img;
+  return new FH.Frame({ ...centred(l), width: l.w, height: l.h, strokeWidth: 0, picture: el, zoom: l.zoom, px: l.px, py: l.py, objectCaching: false });
 }
 
 FH.makeObject = async function (layer, getAsset, forExport) {

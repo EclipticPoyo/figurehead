@@ -272,6 +272,112 @@ test('fit_any_shape', async () => {
   }
 });
 
+// ---- images and slots ----
+const assets = new Map();
+E_onAssetOnce();
+function E_onAssetOnce() { if (FH.editor.onAsset) FH.editor.onAsset(a => assets.set(a.id, a.blob)); }
+const fromAssets = async id => assets.get(id);
+const imageFile = async (w, h, colour = '#ff0000', name = 'p.png') => new File([await solidBlob(w, h, colour)], name, { type: 'image/png' });
+const rejects = async (promise, message) => {
+  try { await promise; } catch (e) { return assertEqual(e.message, message); }
+  throw new Error('was accepted');
+};
+
+test('non_image_rejected', async () => {
+  await openEditor('cover', [], undefined, fromAssets);
+  await rejects(E().addImage(new File(['hello'], 'a.txt', { type: 'text/plain' })), 'That file is not an image.');
+  assertEqual(E().scene().layers, []);
+});
+
+test('corrupt_image_rejected', async () => {
+  await openEditor('cover', [], undefined, fromAssets);
+  await rejects(E().addImage(new File(['not really a png'], 'a.png', { type: 'image/png' })), 'Could not read that image.');
+  assertEqual(E().scene().layers, []);
+});
+
+test('first_image_fills_under_the_text', async () => {
+  const t = textAt(300, 300);
+  await openEditor('cover', [t], undefined, fromAssets);
+  await E().addImage(await imageFile(200, 100)); await E().ready();
+  const [img, text] = E().scene().layers;
+  assertEqual([img.type, img.x, img.y, img.w, img.h, text.id], ['image', 960, 540, 1920, 1080, t.id]);
+  await E().addImage(await imageFile(200, 100));
+  const top = E().scene().layers[2];
+  assert(top.type === 'image' && top.w < 1920, 'a second image should sit smaller on top');
+});
+
+test('image_covers_frame_at_any_pan', async () => {
+  for (const [w, h] of [[100, 400], [800, 50]]) {
+    const id = FH.newId(); assets.set(id, await solidBlob(w, h, '#ff0000'));
+    for (const [px, py, zoom] of [[0, 0, 1], [1, 1, 1], [0, 1, 2.5]]) {
+      const a = art([FH.newLayer('image', { assetId: id, x: 200, y: 150, w: 300, h: 200, px, py, zoom })], 'custom', { w: 400, h: 300 });
+      a.scene.background = '#00ff00';
+      const data = imagePixels(await exportImage(a, fromAssets));
+      const red = (x, y) => { const i = (y * 400 + x) * 4; return data[i] > 200 && data[i + 1] < 60; };
+      for (const [x, y] of [[52, 52], [347, 52], [52, 247], [347, 247], [200, 150]]) assert(red(x, y), `${w}×${h} px ${px} py ${py}: background shows at ${x},${y}`);
+      assert(!red(40, 150) && !red(360, 150) && !red(200, 40) && !red(200, 260), `${w}×${h}: picture spills outside its frame`);
+    }
+  }
+});
+
+test('slot_fill_keeps_frame', async () => {
+  const slot = FH.newLayer('image', { x: 500, y: 400, w: 600, h: 300 });
+  await openEditor('cover', [slot], undefined, fromAssets);
+  await E().addImage(await imageFile(50, 500), slot.id); await E().ready();
+  assertEqual(E().scene().layers.length, 1);
+  const l = layerById(slot.id);
+  assert(l.assetId, 'slot not filled');
+  assertEqual([l.x, l.y, l.w, l.h, l.zoom, l.px, l.py], [500, 400, 600, 300, 1, 0.5, 0.5]);
+});
+
+test('resizing_a_frame_changes_its_size_not_the_picture_shape', async () => {
+  const slot = FH.newLayer('image', { x: 500, y: 400, w: 600, h: 300 });
+  await openEditor('cover', [slot], undefined, fromAssets);
+  await E().addImage(await imageFile(50, 500), slot.id); await E().ready();
+  const obj = objectFor(slot.id);
+  obj.set({ scaleX: 0.5 });
+  E().canvas().fire('object:modified', { target: obj }); await E().ready();
+  assertEqual([layerById(slot.id).w, layerById(slot.id).h], [300, 300]);
+  assertEqual([objectFor(slot.id).scaleX, objectFor(slot.id).width], [1, 300]);
+});
+
+test('pan_mode_moves_picture_not_frame', async () => {
+  const slot = FH.newLayer('image', { x: 500, y: 400, w: 400, h: 400 });
+  await openEditor('cover', [slot], undefined, fromAssets);
+  await E().addImage(await imageFile(800, 400), slot.id); await E().ready();
+  E().pan(slot.id);
+  const at = (x, y) => ({ target: objectFor(slot.id), scenePoint: new fabric.Point(x, y), e: { button: 0 } });
+  E().canvas().fire('mouse:down', at(500, 400));
+  E().canvas().fire('mouse:move', at(600, 400));
+  E().canvas().fire('mouse:up', at(600, 400));
+  const l = layerById(slot.id);
+  assertEqual([l.x, l.y, l.px, l.py], [500, 400, 0.25, 0.5]);
+  E().undo();
+  assertEqual(layerById(slot.id).px, 0.5);
+  assertEqual(E().panning(), slot.id);
+  key('Escape');
+  assertEqual(E().panning(), null);
+});
+
+test('empty_slot_absent_from_export', async () => {
+  const slot = FH.newLayer('image', { x: 200, y: 150, w: 300, h: 200 });
+  const make = layers => art(layers, 'custom', { w: 400, h: 300 });
+  const withSlot = imagePixels(await exportImage(make([slot])));
+  assert(sameData(withSlot, imagePixels(await exportImage(make([])))), 'the placeholder appears in the PNG');
+  const missing = imagePixels(await exportImage(make([{ ...slot, assetId: 'gone' }])));
+  assert(sameData(missing, withSlot), 'a missing picture appears in the PNG');
+});
+
+test('huge_image_exports', async () => {
+  await openEditor('cover', [], undefined, fromAssets);
+  await E().addImage(await imageFile(8000, 6000));
+  const [l] = E().scene().layers;
+  E().update(l.id, { adjust: { brightness: 0.1, blur: 0.05, tintAmount: 0.2 } }); await E().ready();
+  const data = imagePixels(await exportImage(E().artwork(), fromAssets));
+  const i = (1075 * 1920 + 1915) * 4;
+  assert(data[i] > 100 && data[0] > 100, 'huge picture exported blank or cut off');
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

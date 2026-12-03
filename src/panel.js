@@ -48,7 +48,15 @@ FH.panel = (function () {
     row('Spacing', input('range', 'spacing', { min: -10, max: 60, step: 1 }));
   }
 
-  const sections = { text };
+  function image() {
+    heading('IMAGE');
+    if (!current.assetId) { root.appendChild(el('p', { className: 'empty', textContent: 'Empty slot. Double-click it, or drop a picture on it.' })); return; }
+    row('Zoom', input('range', 'zoom', { min: 1, max: 4, step: 0.01 }));
+    const panning = FH.editor.panning() === current.id;
+    row('Position', el('button', { textContent: panning ? 'Done' : 'Drag picture', className: panning ? 'on' : '', onclick: () => FH.editor.pan(panning ? null : current.id) }));
+  }
+
+  const sections = { text, image };
 
   function show(layer) {
     if (!root) return;

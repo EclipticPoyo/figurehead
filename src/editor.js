@@ -7,7 +7,8 @@ FH.editor = (function () {
   let selected = null, menu = null;
   let undoStack = [], redoStack = [], pending = null; // pending = scene as it was before an uncommitted change
   let rendering = Promise.resolve(), queued = false, guides = {};
-  const changeFns = [], selectFns = [], historyFns = [];
+  let panId = null, panStart = null;
+  const changeFns = [], selectFns = [], historyFns = [], assetFns = [], pickFns = [], messageFns = [];
 
   const layers = () => artwork.scene.layers;
   const find = id => layers().find(l => l.id === id) || null;
@@ -68,6 +69,8 @@ FH.editor = (function () {
       o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#7c6cff', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true });
       o.setControlsVisibility({ mtr: false });
       if (l && l.type === 'text') o.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
+      const panning = o.layerId === panId;
+      o.set({ lockMovementX: panning, lockMovementY: panning, hasControls: !panning, borderColor: panning ? '#ff5fa2' : '#ffffff', hoverCursor: panning ? 'grab' : null });
     }
     const obj = selected && objectFor(selected);
     if (obj && obj.selectable && obj.visible) canvas.setActiveObject(obj);
@@ -89,6 +92,7 @@ FH.editor = (function () {
   function select(id) {
     if (id === selected) return;
     commit();
+    panId = null;
     selected = id && find(id) ? id : null;
     applySelection(); list(); emit(selectFns, find(selected));
   }
@@ -119,6 +123,62 @@ FH.editor = (function () {
     add({ ...structuredClone(l), id: FH.newId(), x: l.x + 24, y: l.y + 24, locked: false }, layers().indexOf(l) + 1);
   }
 
+  // ---- images ----
+  async function addImage(file, slotId) {
+    if (!file || !file.type.startsWith('image/')) throw new Error('That file is not an image.');
+    const url = URL.createObjectURL(file), img = new Image();
+    try {
+      await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Could not read that image.')); img.src = url; });
+    } finally { URL.revokeObjectURL(url); }
+    const target = artwork;
+    const asset = { id: FH.newId(), blob: file };
+    for (const fn of assetFns) await fn(asset);
+    if (artwork !== target) return; // another artwork was opened while the picture loaded
+    const picture = { assetId: asset.id, name: file.name || 'Image', zoom: 1, px: 0.5, py: 0.5 };
+    const slot = slotId ? find(slotId) : null;
+    if (slot && slot.type === 'image') { update(slot.id, picture); selected = null; select(slot.id); return; }
+    const { width: W, height: H } = artwork;
+    const first = !layers().some(l => l.type === 'image');
+    const k = Math.min(W * 0.6 / img.naturalWidth, H * 0.6 / img.naturalHeight);
+    const size = first ? { w: W, h: H } : { w: Math.max(16, img.naturalWidth * k), h: Math.max(16, img.naturalHeight * k) };
+    // A first picture is the background, so it goes underneath any text already there.
+    add(FH.newLayer('image', { ...picture, ...size, x: W / 2, y: H / 2 }), first ? 0 : layers().length);
+  }
+
+  async function dropFiles(files, point) {
+    const hit = point && [...layers()].reverse().find(l => l.type === 'image' && !l.assetId && !l.hidden && !l.locked
+      && Math.abs(point.x - l.x) <= l.w / 2 && Math.abs(point.y - l.y) <= l.h / 2);
+    let slotId = hit ? hit.id : null;
+    for (const file of files) {
+      try { await addImage(file, slotId); } catch (e) { emit(messageFns, e.message); }
+      slotId = null;
+    }
+  }
+
+  // Pan mode: dragging moves the picture inside its frame instead of the frame.
+  function pan(id) {
+    const l = id && find(id);
+    if (id && (!l || l.type !== 'image' || !l.assetId || l.locked || l.hidden)) return;
+    if (id) select(id);
+    panId = id || null; panStart = null;
+    applySelection();
+    emit(selectFns, find(selected));
+  }
+
+  function panMove(point) {
+    const l = find(panId), obj = objectFor(panId);
+    if (!l || !obj) return;
+    const el = obj.picture;
+    const r = FH.coverRect(el.naturalWidth || el.width, el.naturalHeight || el.height, l.w, l.h, l.zoom, l.px, l.py);
+    const overX = (el.naturalWidth || el.width) * r.scale - l.w, overY = (el.naturalHeight || el.height) * r.scale - l.h;
+    const clamp = v => Math.min(1, Math.max(0, v));
+    const px = overX > 0.5 ? clamp(panStart.px - (point.x - panStart.x) / overX) : panStart.px;
+    const py = overY > 0.5 ? clamp(panStart.py - (point.y - panStart.y) / overY) : panStart.py;
+    obj.set({ px, py, dirty: true });
+    canvas.requestRenderAll();
+    update(panId, { px, py }, { record: false, render: false, panel: false });
+  }
+
   // ---- canvas events ----
   function moving(obj) {
     const t = SNAP_PX / canvas.getZoom(), cx = artwork.width / 2, cy = artwork.height / 2;
@@ -137,7 +197,7 @@ FH.editor = (function () {
     const sx = Math.abs(obj.scaleX), sy = Math.abs(obj.scaleY);
     if (l.type === 'text') {
       if (sx !== 1) Object.assign(patch, { size: Math.max(4, Math.round(l.size * sx)), spacing: l.spacing * sx });
-    } else if (l.type === 'fade' || !l.assetId) {
+    } else {
       if (sx !== 1 || sy !== 1) Object.assign(patch, { w: Math.max(4, l.w * sx), h: Math.max(4, l.h * sy) });
     }
     update(l.id, patch);
@@ -186,9 +246,10 @@ FH.editor = (function () {
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? travel(redoStack, undoStack) : travel(undoStack, redoStack); return; }
     if (mod && k === 'y') { e.preventDefault(); travel(redoStack, undoStack); return; }
-    if (e.key === 'Escape') { hideMenu(); return; }
+    if (e.key === 'Escape') { hideMenu(); if (panId) pan(null); return; }
     const l = find(selected);
     if (!l || l.locked || mod) return;
+    if (panId && e.key !== 'Delete') return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(l.id); return; }
     if (e.target.tagName === 'INPUT') return; // arrows move a focused slider
     const step = e.shiftKey ? 10 : 1;
@@ -269,7 +330,18 @@ FH.editor = (function () {
     canvas.on('selection:cleared', e => { if (e.e) select(null); });
     canvas.on('mouse:down', e => {
       hideMenu();
-      if (e.e.button === 2 && e.target) showMenu(e.e, e.target.layerId);
+      if (e.e.button === 2 && e.target) { showMenu(e.e, e.target.layerId); return; }
+      if (!panId) return;
+      if (!e.target || e.target.layerId !== panId) { pan(null); return; }
+      const l = find(panId);
+      panStart = { x: e.scenePoint.x, y: e.scenePoint.y, px: l.px, py: l.py };
+    });
+    canvas.on('mouse:move', e => { if (panStart) panMove(e.scenePoint); });
+    canvas.on('mouse:up', () => { if (panStart) { panStart = null; commit(); } });
+    canvas.on('mouse:dblclick', e => {
+      const l = e.target && find(e.target.layerId);
+      if (!l || l.type !== 'image') return;
+      if (l.assetId) pan(l.id); else emit(pickFns, l.id);
     });
     canvas.on('text:changed', e => update(e.target.layerId, { text: e.target.text }, { record: false, render: false }));
     canvas.on('text:editing:exited', e => {
@@ -279,6 +351,15 @@ FH.editor = (function () {
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) hideMenu(); });
     new ResizeObserver(fit).observe(els.stage);
+    els.stage.addEventListener('pointerdown', e => { if (panId && !canvas.wrapperEl.contains(e.target)) pan(null); });
+    // A file dropped anywhere else must not make the browser leave the page and lose the work.
+    document.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+    document.addEventListener('drop', e => {
+      if (!e.dataTransfer.files.length) return;
+      e.preventDefault();
+      if (!artwork || !els.stage.offsetParent || !els.stage.contains(e.target)) return;
+      dropFiles([...e.dataTransfer.files], canvas.wrapperEl.contains(e.target) ? canvas.getScenePoint(e) : null);
+    });
   }
 
   function open(next, assets) {
@@ -286,7 +367,7 @@ FH.editor = (function () {
     const active = canvas.getActiveObject();
     if (active && active.isEditing) active.exitEditing();
     artwork = next; getAsset = assets;
-    selected = null; undoStack = []; redoStack = []; pending = null; guides = {};
+    selected = null; panId = null; panStart = null; undoStack = []; redoStack = []; pending = null; guides = {};
     canvas.discardActiveObject();
     canvas.remove(...canvas.getObjects());
     fit(); list(); emit(selectFns, null); emit(historyFns);
@@ -304,7 +385,7 @@ FH.editor = (function () {
   }
 
   return {
-    mount, open, select, add, update, remove, reorder, duplicate, startTyping, commit,
+    mount, open, addImage, pan, panning: () => panId, select, add, update, remove, reorder, duplicate, startTyping, commit,
     close: () => { commit(); artwork = null; },
     artwork: () => artwork,
     scene: () => artwork.scene,
@@ -316,6 +397,9 @@ FH.editor = (function () {
     canUndo: () => undoStack.length > 0,
     canRedo: () => redoStack.length > 0,
     onChange: fn => changeFns.push(fn),
+    onAsset: fn => assetFns.push(fn),
+    onPick: fn => pickFns.push(fn),
+    onMessage: fn => messageFns.push(fn),
     onSelect: fn => selectFns.push(fn),
     onHistory: fn => historyFns.push(fn),
     getAsset: id => getAsset(id),
