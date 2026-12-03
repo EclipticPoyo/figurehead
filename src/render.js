@@ -100,18 +100,27 @@ function adjusted(assetId, src, adjust) {
 const centred = l => ({ left: l.x, top: l.y, originX: 'center', originY: 'center', angle: l.angle });
 
 FH.textProps = function (l) {
-  const fill = l.fill.c2
-    ? new fabric.Gradient({ type: 'linear', gradientUnits: 'percentage', coords: { x1: 0, y1: 0, x2: 0, y2: 1 }, colorStops: [{ offset: 0, color: l.fill.c1 }, { offset: 1, color: l.fill.c2 }] })
-    : l.fill.c1;
   return {
     ...centred(l), originX: l.align, fontFamily: l.font, fontWeight: FH.fontWeight(l.font), fontSize: l.size,
-    charSpacing: l.size ? l.spacing / l.size * 1000 : 0, textAlign: l.align, fill,
+    charSpacing: l.size ? l.spacing / l.size * 1000 : 0, textAlign: l.align, fill: l.fill.c1,
     stroke: l.outline.width > 0 ? l.outline.color : null, strokeWidth: l.outline.width > 0 ? l.outline.width * 2 : 0,
     paintFirst: 'stroke', strokeLineJoin: 'round',
     shadow: l.shadow.on ? new fabric.Shadow({ color: l.shadow.color, blur: l.shadow.blur, offsetX: l.shadow.dx, offsetY: l.shadow.dy }) : null,
     glow: { ...l.glow },
   };
 };
+
+// A text gradient is measured in pixels of the finished text, so its angle is true whatever the shape.
+function textGradient(fill, w, h) {
+  const stops = FH.stopsOf(fill);
+  if (!stops) return fill.c1;
+  const colorStops = stops.map(s => ({ offset: s.at, color: s.color }));
+  if (fill.type === 'radial') {
+    return new fabric.Gradient({ type: 'radial', gradientUnits: 'pixels', coords: { x1: w / 2, y1: h / 2, r1: 0, x2: w / 2, y2: h / 2, r2: Math.hypot(w, h) / 2 }, colorStops });
+  }
+  const g = FH.gradientLine(w, h, fill.angle);
+  return new fabric.Gradient({ type: 'linear', gradientUnits: 'pixels', coords: { x1: g.x1 + w / 2, y1: g.y1 + h / 2, x2: g.x2 + w / 2, y2: g.y2 + h / 2 }, colorStops });
+}
 
 const FADE_COORDS = {
   bottom: { x1: 0, y1: 1, x2: 0, y2: 0 }, top: { x1: 0, y1: 0, x2: 0, y2: 1 },
@@ -173,9 +182,11 @@ FH.Shape = class extends fabric.Rect {
     if (l.shape === 'ellipse') { ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); }
     else FH.slantPath(ctx, w, h, l.slant);
     let fill = l.fill.c1;
-    if (l.fill.c2) {
-      fill = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-      fill.addColorStop(0, l.fill.c1); fill.addColorStop(1, l.fill.c2);
+    const stops = FH.stopsOf(l.fill);
+    if (stops) {
+      const g = FH.gradientLine(w, h, l.fill.angle);
+      fill = l.fill.type === 'radial' ? ctx.createRadialGradient(0, 0, 0, 0, 0, Math.hypot(w, h) / 2) : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
+      for (const s of stops) fill.addColorStop(Math.min(1, Math.max(0, s.at)), s.color);
     }
     ctx.fillStyle = fill;
     ctx.fill();
@@ -207,7 +218,10 @@ function imageObject(l, el) {
 
 FH.makeObject = async function (layer, getAsset, forExport, labels = true) {
   let obj;
-  if (layer.type === 'text') obj = new FH.GlowText(layer.text, FH.textProps(layer));
+  if (layer.type === 'text') {
+    obj = new FH.GlowText(layer.text, FH.textProps(layer));
+    obj.set('fill', textGradient(layer.fill, obj.width, obj.height));
+  }
   else if (layer.type === 'fade') obj = fadeObject(layer);
   else if (layer.type === 'shape') obj = new FH.Shape({ ...centred(layer), width: layer.w, height: layer.h, strokeWidth: 0, opacity: layer.opacity, layer: structuredClone(layer), objectCaching: false });
   else {

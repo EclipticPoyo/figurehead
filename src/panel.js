@@ -44,7 +44,7 @@ FH.panel = (function () {
 
   // One-click text styles. Each sets every style field, so none is left over from the last one.
   const style = (c1, c2, outline, oc, glow, gc) => ({
-    fill: { c1, c2 }, outline: { width: outline, color: oc }, glow: { blur: glow, color: gc },
+    fill: { c1, c2, angle: 90, type: 'linear', stops: [] }, outline: { width: outline, color: oc }, glow: { blur: glow, color: gc },
     shadow: { on: false, blur: 12, dx: 0, dy: 6, color: '#000000' },
   });
   const PRESETS = {
@@ -77,17 +77,128 @@ FH.panel = (function () {
     root.appendChild(grid);
   }
 
+  // ---- gradient ----
+  const MAX_STOPS = 5;
+  let stopIndex = 0;
+  const currentStops = () => FH.stopsOf(current.fill).map(s => ({ ...s }));
+  // c1 and c2 mirror the ends, so swatches and thumbnails stay right.
+  const fillFrom = stops => ({ fill: { stops, c1: stops[0].color, c2: stops[stops.length - 1].color } });
+  function writeStops(stops, record) {
+    current = FH.merge(current, fillFrom(stops));
+    FH.editor.update(current.id, fillFrom(stops), { record, panel: false });
+  }
+  const cssStops = stops => `linear-gradient(90deg, ${stops.map(s => `${s.color} ${s.at * 100}%`).join(', ')})`;
+  const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+  function colourAt(stops, at) {
+    const after = stops.findIndex(s => s.at >= at);
+    if (after === 0) return stops[0].color;
+    if (after < 0) return stops[stops.length - 1].color;
+    const a = stops[after - 1], b = stops[after];
+    return mix(a.color, b.color, (at - a.at) / (b.at - a.at || 1));
+  }
+
+  function stopBar() {
+    const bar = el('div', { className: 'stopbar', title: 'Click to add a colour' });
+    const along = e => {
+      const r = bar.getBoundingClientRect();
+      return Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 1000) / 1000;
+    };
+    const stops = currentStops();
+    stopIndex = Math.min(stopIndex, stops.length - 1);
+    bar.style.background = cssStops(stops);
+    bar.onpointerdown = e => {
+      if (e.target !== bar || e.button || stops.length >= MAX_STOPS) return;
+      const at = along(e), added = { at, color: colourAt(stops, at) };
+      const next = [...stops, added].sort((a, b) => a.at - b.at);
+      stopIndex = next.indexOf(added);
+      writeStops(next, true);
+      show(FH.editor.selected());
+    };
+    stops.forEach((stop, i) => {
+      const handle = el('button', { type: 'button', className: 'stop' + (i === stopIndex ? ' on' : ''), title: 'Drag to move' });
+      handle.style.left = stop.at * 100 + '%';
+      handle.style.background = stop.color;
+      let list = null, moving = null;
+      handle.onpointerdown = e => {
+        e.stopPropagation();
+        list = currentStops(); moving = list[i];
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+      };
+      handle.onpointermove = e => {
+        if (!moving) return;
+        moving.at = along(e);
+        const next = [...list].sort((a, b) => a.at - b.at);
+        stopIndex = next.indexOf(moving);
+        handle.style.left = moving.at * 100 + '%';
+        bar.style.background = cssStops(next);
+        writeStops(next.map(s => ({ ...s })), false);
+      };
+      handle.onpointerup = () => {
+        if (!moving) return;
+        moving = null;
+        FH.editor.commit();
+        show(FH.editor.selected());
+      };
+      handle.onclick = () => { stopIndex = i; show(FH.editor.selected()); };
+      bar.appendChild(handle);
+    });
+    root.appendChild(bar);
+  }
+
+  function gradient() {
+    const on = !!current.fill.c2;
+    row('Gradient', toggle('gradient', on, () => ({ fill: on ? { c2: null, stops: [] } : { c2: '#ffd166', stops: [] } })));
+    if (!on) return;
+    stopBar();
+
+    const swatch = el('input');
+    FH.colour.input(swatch, currentStops()[stopIndex].color);
+    swatch.dataset.path = 'stop';
+    const recolour = record => {
+      // The picker can report once more after this box has been replaced.
+      if (!swatch.isConnected || !current.fill.c2) return;
+      const next = currentStops();
+      next[stopIndex].color = swatch.value;
+      writeStops(next, record);
+      const bar = root.querySelector('.stopbar');
+      bar.style.background = cssStops(next);
+      bar.children[stopIndex].style.background = swatch.value;
+    };
+    swatch.oninput = () => recolour(false);
+    swatch.onchange = () => recolour(true);
+    const remove = el('button', { textContent: 'Remove stop', disabled: currentStops().length <= 2, onclick: () => {
+      const next = currentStops();
+      next.splice(stopIndex, 1);
+      stopIndex = 0;
+      writeStops(next, true);
+      show(FH.editor.selected());
+    } });
+    row('Stop colour', swatch, remove);
+
+    const radial = current.fill.type === 'radial';
+    const directions = el('div', { className: 'directions' });
+    for (const [label, angle, title] of [['→', 0, 'Left to right'], ['↓', 90, 'Top to bottom'], ['↘', 45, 'Diagonal down'], ['↗', 315, 'Diagonal up'], ['◎', 'radial', 'From the centre outwards']]) {
+      const chosen = angle === 'radial' ? radial : !radial && current.fill.angle === angle;
+      const b = el('button', { textContent: label, title, className: chosen ? 'on' : '', onclick: () =>
+        FH.editor.update(current.id, { fill: angle === 'radial' ? { type: 'radial' } : { type: 'linear', angle } }) });
+      b.dataset.angle = angle;
+      directions.appendChild(b);
+    }
+    row('Direction', directions);
+    if (!radial) row('Angle of fill', range('fill.angle', 0, 359));
+  }
+
+  // The solid colour box is only for solid fills; a gradient's colours live on its bar.
+  const solid = () => (current.fill.c2 ? [] : [colour('fill.c1', 'Colour')]);
+
   function text() {
     heading('TEXT');
     root.appendChild(select('font', FH.FONTS.map(f => f.name)));
-    row('Size', range('size', 12, 600), colour('fill.c1', 'Colour'));
+    row('Size', range('size', 12, 600), ...solid());
     row('Spacing', range('spacing', -10, 60));
     heading('EFFECTS');
     presets();
-    const second = colour('fill.c2', 'Second colour');
-    if (!current.fill.c2) FH.colour.set(second, '#ffd166');
-    second.addEventListener('change', () => show(FH.editor.selected()));
-    row('Gradient', toggle('gradient', !!current.fill.c2, () => ({ fill: { c2: current.fill.c2 ? null : second.value } })), second);
+    gradient();
     row('Outline', range('outline.width', 0, 30), colour('outline.color', 'Outline colour'));
     row('Shadow', toggle('shadow', current.shadow.on, () => ({ shadow: { on: !current.shadow.on } })), colour('shadow.color', 'Shadow colour'));
     if (current.shadow.on) {
@@ -101,11 +212,8 @@ FH.panel = (function () {
 
   function shape() {
     heading('SHAPE');
-    const second = colour('fill.c2', 'Second colour');
-    if (!current.fill.c2) FH.colour.set(second, '#ffd166');
-    second.addEventListener('change', () => show(FH.editor.selected()));
-    row('Colour', colour('fill.c1', 'Colour'));
-    row('Gradient', toggle('gradient', !!current.fill.c2, () => ({ fill: { c2: current.fill.c2 ? null : second.value } })), second);
+    if (!current.fill.c2) row('Colour', colour('fill.c1', 'Colour'));
+    gradient();
     if (current.shape === 'line') row('Thickness', range('h', 1, 100));
     row('Outline', range('outline.width', 0, 40), colour('outline.color', 'Outline colour'));
     row('Opacity', range('opacity', 0, 1, 0.01));

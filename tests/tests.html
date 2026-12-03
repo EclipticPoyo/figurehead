@@ -194,7 +194,7 @@ test('add_update_remove', async () => {
   E().add(l); await E().ready();
   assertEqual(E().scene().layers.length, 1);
   E().update(l.id, { text: 'Movies', fill: { c1: '#ff0000' } }); await E().ready();
-  assertEqual([layerById(l.id).text, layerById(l.id).fill], ['Movies', { c1: '#ff0000', c2: null }]);
+  assertEqual([layerById(l.id).text, layerById(l.id).fill.c1, layerById(l.id).fill.c2], ['Movies', '#ff0000', null]);
   assertEqual(objectFor(l.id).text, 'Movies');
   E().remove(l.id); await E().ready();
   assertEqual([E().scene().layers.length, E().canvas().getObjects().length], [0, 0]);
@@ -528,7 +528,7 @@ test('preset_applies_all_fields', async () => {
   assert(now.fill.c2 && now.outline.width > 0 && now.glow.blur > 0, 'Ice not applied');
   preset('Plain'); await E().ready();
   now = layerById(l.id);
-  assertEqual([now.fill, now.outline.width, now.glow.blur, now.shadow.on], [{ c1: '#ffffff', c2: null }, 0, 0, false]);
+  assertEqual([now.fill.c1, now.fill.c2, now.fill.stops, now.outline.width, now.glow.blur, now.shadow.on], ['#ffffff', null, [], 0, 0, false]);
   assertEqual(now.text, 'HI');
 });
 
@@ -1194,6 +1194,109 @@ test('the_app_page_starts', async () => {
   assertEqual(started.ready, true);
 });
 
+// ---- gradients ----
+const gradientShape = fill => shape({ fill: { c1: '#ff0000', c2: '#0000ff', ...fill } });
+const reddish = p => p[0] > 190 && p[2] < 70;
+const bluish = p => p[2] > 190 && p[0] < 70;
+
+test('gradient_angle_turns_the_colours', async () => {
+  let at = await shot([gradientShape({ angle: 0 })]);
+  assert(reddish(at(24, 50)) && bluish(at(175, 50)), '0 should run left to right');
+  at = await shot([gradientShape({ angle: 180 })]);
+  assert(bluish(at(24, 50)) && reddish(at(175, 50)), '180 should run right to left');
+  at = await shot([gradientShape({})]);
+  assert(reddish(at(100, 14)) && bluish(at(100, 85)), 'the default should stay top to bottom');
+});
+
+test('gradient_stops_and_radial', async () => {
+  const stops = [{ at: 0, color: '#ff0000' }, { at: 0.5, color: '#00ff00' }, { at: 1, color: '#0000ff' }];
+  let at = await shot([gradientShape({ angle: 0, stops })]);
+  assert(at(100, 50)[1] > 230 && reddish(at(24, 50)) && bluish(at(175, 50)), 'middle stop');
+  at = await shot([gradientShape({ type: 'radial' })]);
+  assert(reddish(at(100, 50)) && at(24, 14)[2] > 180 && at(175, 85)[2] > 180, 'radial');
+});
+
+test('text_gradient_follows_angle', async () => {
+  const word = angle => art([FH.newLayer('text', { text: 'MMMM', x: 200, y: 100, size: 120, fill: { c1: '#ff0000', c2: '#0000ff', angle } })], 'custom', { w: 400, h: 200 });
+  const half = async (angle, left) => {
+    const a = word(angle); a.scene.background = '#000000';
+    const d = imagePixels(await exportImage(a));
+    let r = 0, b = 0;
+    for (let y = 0; y < 200; y++) for (let x = left ? 0 : 200; x < (left ? 200 : 400); x++) { const i = (y * 400 + x) * 4; r += d[i]; b += d[i + 2]; }
+    return r - b;
+  };
+  assert(await half(0, true) > 0 && await half(0, false) < 0, 'text gradient does not run left to right');
+});
+
+test('old_fills_still_load_and_bad_stops_are_rejected', async () => {
+  const l = textAt(1, 1);
+  l.fill = { c1: '#ff0000', c2: '#0000ff' };
+  const scene = { background: '#000000', layers: [l] };
+  FH.upgradeScene(scene);
+  assertEqual(scene.layers[0].fill, { c1: '#ff0000', c2: '#0000ff', angle: 90, type: 'linear', stops: [] });
+  assert(FH.validScene(scene), 'valid');
+  scene.layers[0].fill.stops = [{ at: 'x', color: 5 }];
+  assert(!FH.validScene(scene), 'bad stop accepted');
+});
+
+const stopsOf = id => FH.stopsOf(layerById(id).fill);
+const handles = () => [...settings().querySelectorAll('.stop')];
+const bar = () => settings().querySelector('.stopbar');
+const barAt = fraction => { const r = bar().getBoundingClientRect(); return { clientX: r.left + r.width * fraction, clientY: r.top + r.height / 2, button: 0, pointerId: 1, bubbles: true }; };
+async function gradientText() {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  settings().querySelector('[data-toggle="gradient"]').click();
+  return l;
+}
+
+test('bar_adds_drags_and_removes_stops', async () => {
+  const l = await gradientText();
+  assertEqual(handles().length, 2);
+  bar().dispatchEvent(new PointerEvent('pointerdown', barAt(0.5)));
+  bar().dispatchEvent(new PointerEvent('pointerup', barAt(0.5)));
+  assertEqual([handles().length, stopsOf(l.id).length], [3, 3]);
+  assert(Math.abs(stopsOf(l.id)[1].at - 0.5) < 0.02, 'added in the wrong place');
+  const h = handles()[1];
+  h.dispatchEvent(new PointerEvent('pointerdown', barAt(0.5)));
+  for (const f of [0.6, 0.7, 0.8]) h.dispatchEvent(new PointerEvent('pointermove', barAt(f)));
+  h.dispatchEvent(new PointerEvent('pointerup', barAt(0.8)));
+  assert(Math.abs(stopsOf(l.id)[1].at - 0.8) < 0.02, 'not dragged');
+  E().undo();
+  assert(Math.abs(stopsOf(l.id)[1].at - 0.5) < 0.02, 'a drag was not one undo step');
+  E().select(null); E().select(l.id);
+  handles()[1].click();
+  buttonIn(settings(), 'Remove stop').click();
+  assertEqual([handles().length, stopsOf(l.id).length], [2, 2]);
+  assert(buttonIn(settings(), 'Remove stop').disabled, 'could go below two stops');
+});
+
+test('no_more_than_five_stops', async () => {
+  const l = await gradientText();
+  for (const f of [0.2, 0.4, 0.6, 0.8, 0.9]) {
+    bar().dispatchEvent(new PointerEvent('pointerdown', barAt(f)));
+    bar().dispatchEvent(new PointerEvent('pointerup', barAt(f)));
+  }
+  assertEqual(stopsOf(l.id).length, 5);
+});
+
+test('stop_colour_direction_and_radial_controls', async () => {
+  const l = await gradientText();
+  handles()[0].click();
+  settings().querySelector('[data-path="stop"]').click(); await settle(100);
+  typeColour('#00ff00'); Coloris.close();
+  assertEqual([stopsOf(l.id)[0].color, layerById(l.id).fill.c1], ['#00ff00', '#00ff00']);
+  settings().querySelector('[data-angle="0"]').click();
+  assertEqual(layerById(l.id).fill.angle, 0);
+  slide('fill.angle', [33]);
+  assertEqual(layerById(l.id).fill.angle, 33);
+  settings().querySelector('[data-angle="radial"]').click();
+  assertEqual(layerById(l.id).fill.type, 'radial');
+  settings().querySelector('[data-toggle="gradient"]').click();
+  assertEqual([layerById(l.id).fill.c2, layerById(l.id).fill.stops], [null, []]);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];
@@ -1206,6 +1309,7 @@ test('the_app_page_starts', async () => {
     } catch (e) { results.push({ name: t.name, error: String(e && e.stack || e).split('\n').slice(0, 3).join(' | ') }); }
   }
   window.testResults = results;
+
   document.body.textContent = results.map(r => (r.error ? 'FAIL ' : 'ok   ') + r.name + (r.error ? ': ' + r.error : '')).join('\n');
   document.body.style.whiteSpace = 'pre';
 })();

@@ -115,3 +115,8 @@ input.swatch{width:32px;height:28px;flex:none;padding:0;border:1px solid rgba(25
 #clr-picker.clr-picker{background:#1e1e27;border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.55)}
 #clr-picker .clr-color{background:#101016;border-color:var(--line);color:#ececf1}
 #clr-picker .eyedropper{color:#ececf1;order:10;margin:0 14px 14px;width:calc(100% - 28px)}
+.stopbar{position:relative;height:18px;margin:10px 7px 4px;border-radius:6px;border:1px solid rgba(255,255,255,.25);cursor:copy}
+.stopbar .stop{position:absolute;top:-4px;width:14px;height:24px;margin-left:-7px;padding:0;border:2px solid #fff;border-radius:5px;box-shadow:0 0 0 1px rgba(0,0,0,.6);cursor:ew-resize;touch-action:none}
+.stopbar .stop.on{border-color:var(--accent);box-shadow:0 0 0 2px #fff}
+.directions{display:flex;gap:3px;flex:1}
+.directions button{flex:1;padding:4px 0}
