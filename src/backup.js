@@ -65,6 +65,7 @@ FH.backup = (function () {
       app: 'figurehead', v: 1,
       artworks: (await FH.store.all('artworks')).map(without),
       templates: await FH.store.all('templates'),
+      sets: (await FH.store.all('sets')).map(without),
     };
     const parts = [JSON.stringify(head).slice(0, -1), ',"assets":['];
     const assets = await FH.store.all('assets');
@@ -87,16 +88,20 @@ FH.backup = (function () {
   const record = x => x && x.v === 1 && typeof x.id === 'string' && typeof x.name === 'string'
     && Object.hasOwn(FH.TYPES, x.type) && side(x.width) && side(x.height) && FH.validScene(x.scene);
 
+  const id = v => v === null || typeof v === 'string';
+  const item = i => i && typeof i.id === 'string' && typeof i.title === 'string' && id(i.assetId) && [i.zoom, i.px, i.py].every(Number.isFinite);
+  const setRecord = s => record(s) && id(s.titleId) && id(s.pictureId) && Array.isArray(s.items) && s.items.length && s.items.every(item);
+
   // The whole file is checked before anything is written. Everything gets a new id, so nothing is overwritten.
   async function load(file) {
     let data;
     try { data = JSON.parse(await file.text()); } catch (e) { throw bad('it is not a backup file'); }
     if (!data || data.app !== 'figurehead') throw bad('it is not a Figurehead backup');
     if (data.v !== 1) throw bad('this backup was made by a newer Figurehead');
-    const { artworks, templates, assets } = data;
-    if (![artworks, templates, assets].every(Array.isArray)) throw bad('parts of the backup are missing');
-    for (const item of [...artworks, ...templates]) FH.upgradeScene(item && item.scene);
-    if (![...artworks, ...templates].every(record)) throw bad('the backup has a damaged entry');
+    const { artworks, templates, assets, sets = [] } = data; // older backups have no sets
+    if (![artworks, templates, assets, sets].every(Array.isArray)) throw bad('parts of the backup are missing');
+    for (const entry of [...artworks, ...templates, ...sets]) FH.upgradeScene(entry && entry.scene);
+    if (![...artworks, ...templates].every(record) || !sets.every(setRecord)) throw bad('the backup has a damaged entry');
 
     const ids = new Map(), newAssets = [];
     for (const a of assets) {
@@ -105,21 +110,21 @@ FH.backup = (function () {
       ids.set(a.id, id);
       newAssets.push({ id, blob: toBlob(a.data) });
     }
-    const renew = item => ({
-      ...item, id: FH.newId(),
-      scene: { ...item.scene, layers: item.scene.layers.map(l => {
-        if (!l.assetId) return l;
-        if (!ids.has(l.assetId)) throw bad('the backup is missing a picture');
-        return { ...l, assetId: ids.get(l.assetId) };
-      }) },
-    });
+    const repoint = l => {
+      if (!l.assetId) return l;
+      if (!ids.has(l.assetId)) throw bad('the backup is missing a picture');
+      return { ...l, assetId: ids.get(l.assetId) };
+    };
+    const renew = entry => ({ ...entry, id: FH.newId(), scene: { ...entry.scene, layers: entry.scene.layers.map(repoint) } });
+    const dated = entry => ({ ...renew(entry), updated: Number.isFinite(entry.updated) ? entry.updated : Date.now(), thumb: null, thumbAt: undefined });
     const out = {
-      artworks: artworks.map(a => ({ ...renew(a), updated: Number.isFinite(a.updated) ? a.updated : Date.now(), thumb: null, thumbAt: undefined })),
+      artworks: artworks.map(dated),
+      sets: sets.map(s => ({ ...dated(s), items: s.items.map(repoint) })),
       templates: templates.map(t => ({ ...renew(t), builtin: false })),
       assets: newAssets,
     };
     await FH.store.putAll(out);
-    return { artworks: out.artworks.length, templates: out.templates.length };
+    return { artworks: out.artworks.length, templates: out.templates.length, sets: out.sets.length };
   }
 
   return { create, load };

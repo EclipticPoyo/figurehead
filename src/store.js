@@ -58,7 +58,7 @@ FH.store = (function () {
 
   const reason = e => (e && e.name === 'QuotaExceededError' ? 'storage is full' : (e && e.message) || 'unknown error');
 
-  function autosave(getArtwork, onStatus = () => {}) {
+  function autosave(getArtwork, onStatus = () => {}, kindOf = () => 'artworks') {
     let timer = null, dirty = null, queue = Promise.resolve();
     function flush() {
       clearTimeout(timer); timer = null;
@@ -67,7 +67,7 @@ FH.store = (function () {
       dirty = null;
       artwork.updated = Date.now();
       let write;
-      try { write = put('artworks', artwork); } catch (e) { write = Promise.reject(e); }
+      try { write = put(kindOf(artwork), artwork); } catch (e) { write = Promise.reject(e); }
       queue = write.then(() => onStatus('Saved'), e => {
         dirty = dirty || artwork; // try again with the next change
         onStatus("Couldn't save: " + reason(e));
@@ -91,8 +91,8 @@ FH.store = (function () {
   async function pruneAssets() {
     const assets = await run('assets', 'readonly', s => s.getAllKeys());
     const used = new Set();
-    for (const kind of ['artworks', 'templates']) {
-      for (const item of await all(kind)) for (const l of item.scene.layers) if (l.assetId) used.add(l.assetId);
+    for (const kind of ['artworks', 'templates', 'sets']) {
+      for (const item of await all(kind)) for (const l of [...item.scene.layers, ...(item.items || [])]) if (l.assetId) used.add(l.assetId);
     }
     for (const id of assets) if (!used.has(id)) await del('assets', id);
   }

@@ -83,7 +83,7 @@ FH.gallery = (function () {
       try {
         const added = await FH.backup.load(picked);
         await refresh();
-        FH.ui.alert(`Added ${added.artworks} artwork and ${added.templates} templates from the backup.`);
+        FH.ui.alert(`Added ${added.artworks} artwork, ${added.sets} sets and ${added.templates} templates from the backup.`);
       } catch (e) { FH.ui.alert(e.message.startsWith('Could not load') ? e.message : "Couldn't save: " + FH.store.reason(e)); }
     };
     const report = fn => async () => { try { await fn(); } catch (e) { FH.ui.alert(e.message); } };

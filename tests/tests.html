@@ -2022,6 +2022,59 @@ test('dragging_fitted_title_keeps_shared_size', async () => {
   assertEqual([layerById(set.titleId).size, layerById(set.titleId).x], [size, 200]);
 });
 
+// ---- saving sets ----
+const storedSet = async () => {
+  const asset = { id: FH.newId(), blob: await solidBlob(20, 20, '#ff0000') };
+  const set = classicSet(['Anime', 'Music']);
+  set.items[0].assetId = asset.id;
+  await FH.store.put('assets', asset);
+  await FH.store.put('sets', set);
+  return { set, asset };
+};
+const freshSets = async () => { await freshStore(); for (const s of await FH.store.all('sets')) await FH.store.del('sets', s.id); };
+
+test('prune_keeps_pictures_used_by_sets', async () => {
+  await freshSets();
+  const { asset } = await storedSet();
+  await FH.store.put('assets', { id: 'orphan', blob: asset.blob });
+  await FH.store.pruneAssets();
+  assertEqual([!!await FH.store.get('assets', asset.id), !!await FH.store.get('assets', 'orphan')], [true, false]);
+});
+
+test('backup_round_trips_sets', async () => {
+  await freshSets();
+  const { set } = await storedSet();
+  const file = await FH.backup.create();
+  await freshSets();
+  assertEqual((await FH.backup.load(file)).sets, 1);
+  const [back] = await FH.store.all('sets');
+  assert(back.id !== set.id && back.items[0].assetId !== set.items[0].assetId, 'ids not renewed');
+  assert(await FH.store.get('assets', back.items[0].assetId), 'picture missing');
+  assertEqual([back.items.map(i => i.title), back.items[1].assetId, back.titleId], [['Anime', 'Music'], null, set.titleId]);
+});
+
+test('backup_without_sets_loads', async () => {
+  await freshSets();
+  const old = new Blob([JSON.stringify({ app: 'figurehead', v: 1, artworks: [], templates: [], assets: [] })]);
+  assertEqual(await FH.backup.load(old), { artworks: 0, templates: 0, sets: 0 });
+});
+
+test('backup_with_damaged_set_changes_nothing', async () => {
+  await freshSets();
+  const set = classicSet(); set.items[0].zoom = 'big';
+  const bad = new Blob([JSON.stringify({ app: 'figurehead', v: 1, artworks: [art([])], templates: [], sets: [set], assets: [] })]);
+  await rejects(FH.backup.load(bad), 'Could not load that backup: the backup has a damaged entry. Nothing was changed.');
+  assertEqual([(await FH.store.all('artworks')).length, (await FH.store.all('sets')).length], [0, 0]);
+});
+
+test('autosave_can_save_a_set', async () => {
+  await freshSets();
+  const set = classicSet();
+  const saver = FH.store.autosave(() => set, () => {}, () => 'sets');
+  saver.touch(); await saver.flush();
+  assert(await FH.store.get('sets', set.id), 'not saved as a set');
+});
+
 // ---- runner ----
 (async () => {
   const results = [];
