@@ -106,11 +106,12 @@ FH.gallery = (function () {
     const report = fn => async () => { try { await fn(); } catch (e) { FH.ui.alert(e.message); } };
     exportButton = el('button', { textContent: 'Export selected (.zip)', onclick: report(exportSelected) });
     syncSelection();
+    const reset = el('button', { textContent: 'Reset all data', title: 'Delete everything Figurehead has saved in this browser', className: 'primary danger', onclick: report(resetAll) });
+    reset.prepend(FH.icon('trash'));
     return el('div', { className: 'toolbar' }, FH.formatSelect(), exportButton,
       el('button', { textContent: 'Back up', title: 'Download all artwork and templates as one file', onclick: report(async () => FH.saveBlob(await FH.backup.create(), 'figurehead-backup.json')) }),
       el('button', { textContent: 'Load backup', title: 'Add the contents of a backup file', onclick: () => file.click() }),
-      el('button', { textContent: 'Reset all data', title: 'Delete everything Figurehead has saved in this browser', className: 'primary danger', onclick: report(resetAll) }),
-      file);
+      reset, file);
   }
 
   async function refresh() {

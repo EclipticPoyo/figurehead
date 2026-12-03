@@ -245,7 +245,8 @@ input.swatch{width:32px;height:26px;flex:none;padding:0;border:1px solid var(--l
 #brandingView .actions{margin-top:12px}
 @media(max-width:800px){#brandingView .grid{grid-template-columns:1fr}}
 
-@keyframes rise{from{opacity:0;margin-top:8px}}
+/* `translate`, not margin: a dialog is centred by its margins. */
+@keyframes rise{from{opacity:0;translate:0 8px}}
 @keyframes drop{from{opacity:0;margin-top:-6px}}
 @keyframes fadein{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -2824,6 +2824,7 @@ test('reset_all_data', async () => {
   await FH.gallery.refresh();
   const button = () => buttonIn(galleryHost, 'Reset all data');
   assert(button().classList.contains('danger'), 'not coloured as dangerous');
+  assert(button().firstElementChild?.matches('svg.icon'), 'no symbol');
   const dialog = () => document.querySelector('dialog.dialog');
   const count = async () => (await FH.store.all('artworks')).length + (await FH.store.all('assets')).length;
   button().click();
