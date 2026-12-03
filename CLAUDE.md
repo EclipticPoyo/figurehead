@@ -1,6 +1,6 @@
 # Jellyfin Branding Studio
 
-Single-file local tool that makes four matching 1920x1080 Jellyfin library covers (Movies, Series, Anime, Music) from user-supplied images, and a server branding set (icon, favicon, two banners) from one logo and a server name.
+Single-file local tool that makes four matching 1920x1080 Jellyfin library covers (Movies, Series, Anime, Music) from user-supplied images, and a server branding set (icon, favicon, two banners, splash) from one logo and a server name.
 
 ## Layout
 
@@ -26,7 +26,7 @@ Single-file local tool that makes four matching 1920x1080 Jellyfin library cover
 - Keep it a single local HTML file, with no installs and no bundler. Published artifacts can't download files, so this must stay local.
 - Style A is fixed: uppercase title (Anton by default; the font is selectable from a short list) bottom-left, letter-spaced "BROWSE" line above, dark fade from the bottom. Title position is identical on all four covers; text size and brightness are adjustable but shared by all four.
 - No image search or downloading. No editing beyond crop, zoom and fade on covers. Branding assets only may be recoloured by alpha (one colour per output, with auto-picked readable colours and per-output override).
-- Cover output names: `Movies.png`, `Series.png`, `Anime.png`, `Music.png`. Branding output names: `icon-transparent.png`, `favicon.png`, `banner-light.png`, `banner-dark.png`.
+- Cover output names: `Movies.png`, `Series.png`, `Anime.png`, `Music.png`. Branding output names: `icon-transparent.png`, `favicon.png`, `banner-light.png`, `banner-dark.png`, `splash.png`.
 - No "unofficial / not affiliated" notice in the README (owner decision). Don't use Jellyfin logos or artwork.
 
 ## Verifying changes

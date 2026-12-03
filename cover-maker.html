@@ -71,7 +71,7 @@ input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;bord
 </section>
 
 <section id="branding" hidden>
-  <p class="sub">Give it one logo and a server name; it makes the four images Jellyfin's branding settings ask for.</p>
+  <p class="sub">Give it one logo and a server name; it makes the five images Jellyfin's branding settings ask for.</p>
   <div class="panel logobar">
     <div class="logodrop" id="logoDrop">Drop your logo here or click to choose<br><small>Square, transparent, single-colour PNG of at least 1024×1024 (or an SVG), filling its canvas with only a small margin.</small></div>
     <div class="row">
@@ -192,6 +192,7 @@ const BRAND_OUT = {
   favicon: { w: 256, h: 256, file: 'favicon.png', label: 'Favicon' },
   bannerLight: { w: 1302, h: 378, file: 'banner-light.png', label: 'Banner Light' },
   bannerDark: { w: 1302, h: 378, file: 'banner-dark.png', label: 'Banner Dark' },
+  splash: { w: 1920, h: 1080, file: 'splash.png', label: 'Splash' },
 };
 function logoDims(img) { return [img.naturalWidth || 1024, img.naturalHeight || 1024]; } // SVG may report 0
 
@@ -215,6 +216,7 @@ function resolveColours(b) {
     favicon: { ...pick('favicon', readableOn(c, tile, 3)), tile, tileAuto: !o.tile && tile !== TILE_DARK },
     bannerLight: pick('bannerLight', readableOn(c, DARK_PAGE, 4.5)),
     bannerDark: pick('bannerDark', readableOn(c, LIGHT_PAGE, 4.5)),
+    splash: pick('splash', readableOn(c, DARK_PAGE, 4.5)),
   };
 }
 
@@ -227,6 +229,29 @@ function drawBranding(ctx, w, h, kind, b, res) {
     const r = 0.22 * w;
     ctx.fillStyle = res.tile; ctx.beginPath(); ctx.roundRect(0, 0, w, h, r); ctx.fill();
     const s = w * 0.8; ctx.drawImage(tintLogo(b.img, res.hex, s), (w - s) / 2, (h - s) / 2, s, s);
+    return;
+  }
+  if (kind === 'splash') {
+    const label = b.name.trim().toUpperCase(), logo = 0.35 * h, gap = 0.05 * h;
+    ctx.fillStyle = DARK_PAGE; ctx.fillRect(0, 0, w, h);
+    let fs = 0.11 * h, sp = 0.012 * h, tw = 0;
+    const measure = () => {
+      ctx.font = fontCss(FONT.banner, fs);
+      tw = [...label].reduce((n, ch) => n + ctx.measureText(ch).width, 0) + sp * Math.max(0, [...label].length - 1);
+    };
+    let asc = 0;
+    if (label) {
+      measure();
+      const avail = w * 0.88;
+      if (tw > avail) { const f = avail / tw; fs *= f; sp *= f; measure(); }
+      asc = ctx.measureText(label).actualBoundingBoxAscent;
+    }
+    const group = label ? logo + gap + asc : logo, y0 = (h - group) / 2;
+    ctx.drawImage(tintLogo(b.img, res.hex, logo), (w - logo) / 2, y0, logo, logo);
+    if (label) {
+      ctx.fillStyle = res.hex; ctx.textBaseline = 'alphabetic';
+      spaced(ctx, label, (w - tw) / 2, y0 + logo + gap + asc, sp);
+    }
     return;
   }
   const label = b.name.trim().toUpperCase(), logo = 300 * k, gap = 40 * k;
@@ -434,7 +459,7 @@ document.getElementById('textReset').onclick = async () => {
 };
 
 // ---- Server branding section ----
-const brand = { img: null, name: 'Helm', colour: '#ffffff', over: { icon: null, favicon: null, bannerLight: null, bannerDark: null, tile: null } };
+const brand = { img: null, name: 'Helm', colour: '#ffffff', over: { icon: null, favicon: null, bannerLight: null, bannerDark: null, splash: null, tile: null } };
 const brandGrid = document.getElementById('brandGrid'), logoMsg = document.getElementById('logoMsg');
 const brandPanels = {};
 
