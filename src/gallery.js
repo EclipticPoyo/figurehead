@@ -66,10 +66,10 @@ FH.gallery = (function () {
 
   async function exportSelected() {
     const items = (await FH.store.all('artworks')).filter(a => chosen.has(a.id)).sort((a, b) => b.updated - a.updated);
-    const names = FH.fileNames(items.map(a => a.name)), files = [];
+    const format = FH.format(), names = FH.fileNames(items.map(a => a.name), FH.FORMATS[format].ext), files = [];
     for (const [i, a] of items.entries()) {
-      const png = await FH.exportPng(a, getAsset);
-      files.push({ name: names[i], data: new Uint8Array(await png.arrayBuffer()) });
+      const image = await FH.exportImage(a, getAsset, format);
+      files.push({ name: names[i], data: new Uint8Array(await image.arrayBuffer()) });
     }
     if (files.length) FH.saveBlob(FH.makeZip(files), 'figurehead-artwork.zip');
   }
@@ -89,7 +89,7 @@ FH.gallery = (function () {
     const report = fn => async () => { try { await fn(); } catch (e) { FH.ui.alert(e.message); } };
     exportButton = el('button', { textContent: 'Export selected (.zip)', onclick: report(exportSelected) });
     syncSelection();
-    return el('div', { className: 'toolbar' }, exportButton,
+    return el('div', { className: 'toolbar' }, FH.formatSelect(), exportButton,
       el('button', { textContent: 'Back up', title: 'Download all artwork and templates as one file', onclick: report(async () => FH.saveBlob(await FH.backup.create(), 'figurehead-backup.json')) }),
       el('button', { textContent: 'Load backup', title: 'Add the contents of a backup file', onclick: () => file.click() }),
       file);

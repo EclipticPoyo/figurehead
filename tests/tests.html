@@ -1855,6 +1855,18 @@ test('align_skips_locked_and_is_one_undo', async () => {
   assertEqual([layerById(b.id).x, E().canUndo()], [500, false]);
 });
 
+// ---- export formats ----
+test('export_formats_have_their_type', async () => {
+  const a = art([], 'custom', { w: 32, h: 32 });
+  for (const [format, mime] of [['png', 'image/png'], ['jpg', 'image/jpeg'], ['webp', 'image/webp']]) {
+    assertEqual((await FH.exportImage(a, noAsset, format)).type, mime);
+  }
+});
+
+test('export_names_take_extension', async () => {
+  assertEqual(FH.fileNames(['a', 'a'], '.jpg'), ['a.jpg', 'a (2).jpg']);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

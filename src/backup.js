@@ -9,7 +9,7 @@ FH.saveBlob = function (blob, name) {
 };
 
 // File name for each title, in order; null if the title leaves nothing usable. Repeats are numbered.
-FH.exportNames = function (titles) {
+FH.exportNames = function (titles, ext = '.png') {
   const used = new Set();
   return titles.map(title => {
     const stem = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().replace(/[. ]+$/, '')
@@ -18,12 +18,12 @@ FH.exportNames = function (titles) {
     let name = stem;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${stem} (${n})`;
     used.add(name.toLowerCase());
-    return name + '.png';
+    return name + ext;
   });
 };
 
 // Like exportNames, but everything gets a name: unusable ones become "artwork", numbered.
-FH.fileNames = titles => FH.exportNames(titles.map(t => (FH.exportNames([t])[0] ? t : 'artwork')));
+FH.fileNames = (titles, ext) => FH.exportNames(titles.map(t => (FH.exportNames([t])[0] ? t : 'artwork')), ext);
 
 // Minimal zip writer (store only, no compression: PNGs are already compressed).
 const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();

@@ -263,13 +263,35 @@ FH.render = async function (canvas, scene, width, height, getAsset, { forExport 
   return true;
 };
 
-FH.exportPng = async function (artwork, getAsset) {
+FH.FORMATS = { png: { ext: '.png', mime: 'image/png' }, jpg: { ext: '.jpg', mime: 'image/jpeg' }, webp: { ext: '.webp', mime: 'image/webp' } };
+const FORMAT_KEY = 'figurehead-format';
+// The format chosen last, shared by every Export button.
+FH.format = () => {
+  let f = null;
+  try { f = localStorage.getItem(FORMAT_KEY); } catch (e) { /* storage blocked */ }
+  return Object.hasOwn(FH.FORMATS, f) ? f : 'png';
+};
+FH.setFormat = f => { try { localStorage.setItem(FORMAT_KEY, f); } catch (e) { /* storage blocked */ } };
+FH.formatSelect = function (select = document.createElement('select')) {
+  select.className = 'format';
+  select.title = select.ariaLabel = 'File format';
+  select.replaceChildren(...Object.keys(FH.FORMATS).map(f => new Option(f.toUpperCase(), f)));
+  select.value = FH.format();
+  select.onchange = () => {
+    FH.setFormat(select.value);
+    for (const other of document.querySelectorAll('select.format')) other.value = select.value;
+  };
+  return select;
+};
+
+FH.exportPng = (artwork, getAsset) => FH.exportImage(artwork, getAsset, 'png');
+FH.exportImage = async function (artwork, getAsset, format = 'png') {
   const { width, height } = artwork;
   const canvas = new fabric.StaticCanvas(document.createElement('canvas'), { width, height, enableRetinaScaling: false, renderOnAddRemove: false });
   try {
     await FH.render(canvas, artwork.scene, width, height, getAsset, { forExport: true });
     const out = canvas.toCanvasElement(1);
-    return await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('Could not create the PNG.')), 'image/png'));
+    return await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('Could not create the image.')), FH.FORMATS[format].mime, 0.92));
   } finally {
     await canvas.dispose();
   }

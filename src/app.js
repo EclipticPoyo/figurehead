@@ -16,6 +16,7 @@
   }
 
   FH.icons(document);
+  FH.formatSelect($('format'));
   $('mode').onclick = () => FH.theme.toggle();
   FH.editor.mount({ stage: $('stage'), area: $('stageWrap'), layers: $('layers') });
   FH.panel.mount($('right'));
@@ -125,7 +126,8 @@
 
   $('export').onclick = async () => {
     const a = FH.editor.artwork();
-    try { FH.saveBlob(await FH.exportPng(a, getAsset), FH.fileNames([a.name])[0]); }
+    const format = FH.format();
+    try { FH.saveBlob(await FH.exportImage(a, getAsset, format), FH.fileNames([a.name], FH.FORMATS[format].ext)[0]); }
     catch (e) { toast(e.message); }
   };
 
