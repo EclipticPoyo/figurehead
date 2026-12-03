@@ -3,10 +3,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Cinzel:wght@700&family=Inter:wght@600&family=League+Gothic&family=Montserrat:wght@800&family=Oswald:wght@600&family=Playfair+Display:wght@800&family=Poppins:wght@700&family=Russo+One&display=swap" rel="stylesheet">
 </head><body>
 <script src="../lib/fabric.min.js"></script>
+<link href="../lib/coloris.min.css" rel="stylesheet">
+<script src="../lib/coloris.min.js"></script>
 <script src="../src/model.js"></script>
 <script src="../src/render.js"></script>
 <script src="../src/backup.js"></script>
 <script src="../src/snap.js"></script>
+<script src="../src/colour.js"></script>
 <script src="../src/editor.js"></script>
 <script src="../src/panel.js"></script>
 <script src="../src/store.js"></script>
@@ -1099,6 +1102,96 @@ test('changing_direction_moves_the_fade_to_that_side', async () => {
   assertEqual([layerById(f.id).x, layerById(f.id).w], [200, 400]);
   assertEqual(from('top'), ['top', 960, 351, 1920, 702]); // a new axis starts at 65% again
   assertEqual(from('right')[1] + layerById(f.id).w / 2, 1920);
+});
+
+// ---- colour picker ----
+const swatch = path => settings().querySelector(`[data-path="${path}"]`);
+const picker = () => document.getElementById('clr-picker');
+const typeColour = hex => {
+  const field = document.getElementById('clr-color-value');
+  field.value = hex; field.dispatchEvent(new Event('change', { bubbles: true }));
+};
+
+test('colour_boxes_use_our_picker', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  assertEqual(settings().querySelectorAll('input[type=color]').length, 0);
+  const s = swatch('fill.c1');
+  assert(s.classList.contains('swatch'), 'no swatch');
+  assertEqual(s.style.backgroundColor, 'rgb(255, 255, 255)');
+});
+
+test('picking_a_colour_updates_the_artwork_in_one_undo_step', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  const s = swatch('fill.c1');
+  s.click(); await settle(100);
+  assert(picker().classList.contains('clr-open'), 'picker did not open');
+  typeColour('#ff0000'); typeColour('#00ff00');
+  Coloris.close(); await E().ready();
+  assertEqual(layerById(l.id).fill.c1, '#00ff00');
+  assertEqual(s.style.backgroundColor, 'rgb(0, 255, 0)');
+  E().undo();
+  assertEqual(layerById(l.id).fill.c1, '#ffffff');
+  assert(!E().canUndo(), 'more than one step');
+});
+
+test('keys_in_the_picker_do_not_delete_the_layer', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  swatch('fill.c1').click(); await settle(100);
+  const area = picker().querySelector('#clr-color-marker') || picker();
+  key('Delete', {}, area); key('Backspace', {}, area); key('ArrowRight', {}, area);
+  assertEqual([E().scene().layers.length, layerById(l.id).x], [1, 300]);
+  Coloris.close();
+});
+
+test('picker_offers_colours_from_the_artwork_and_an_eyedropper', async () => {
+  const l = FH.newLayer('text', { x: 1, y: 1, fill: { c1: '#123456' } });
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  swatch('fill.c1').click(); await settle(100);
+  const offered = [...picker().querySelectorAll('#clr-swatches button')].map(b => b.textContent.trim().toLowerCase());
+  assert(offered.includes('#123456'), 'artwork colour missing: ' + offered.join(' '));
+  assertEqual(!!picker().querySelector('.eyedropper'), 'EyeDropper' in window);
+  Coloris.close();
+});
+
+test('closing_the_selection_closes_the_picker', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  swatch('fill.c1').click(); await settle(100);
+  E().select(null); await settle(50);
+  assert(!picker().classList.contains('clr-open'), 'picker left open');
+});
+
+test('branding_swatches_show_the_resolved_colour', async () => {
+  mountBranding();
+  assertEqual(brandHost.querySelectorAll('input[type=color]').length, 0);
+  const swatches = [...brandHost.querySelectorAll('input.swatch')];
+  assert(swatches.length >= 6, 'swatches: ' + swatches.length);
+  swatches.forEach(s => assert(s.style.backgroundColor, 'blank swatch'));
+});
+
+// ---- the real page ----
+test('the_app_page_starts', async () => {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:1200px;height:700px';
+  frame.src = '../editor.html';
+  await new Promise(res => { frame.onload = res; document.body.appendChild(frame); });
+  // A frame from file:// can't be inspected, so the page says how it started.
+  const started = await new Promise(res => {
+    const done = e => { if (e.source === frame.contentWindow && e.data && e.data.figurehead) { removeEventListener('message', done); res(e.data); } };
+    addEventListener('message', done);
+    frame.contentWindow.postMessage({ figurehead: 'status?' }, '*');
+    setTimeout(() => res({ ready: false }), 3000);
+  });
+  frame.remove();
+  assertEqual(started.ready, true);
 });
 
 // ---- runner ----

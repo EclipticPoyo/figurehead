@@ -23,7 +23,8 @@ FH.panel = (function () {
 
   function input(type, path, props = {}) {
     const i = el('input', { type, ...props });
-    i.value = read(path);
+    if (type === 'color') FH.colour.input(i, read(path) || '#000000');
+    else i.value = read(path);
     const value = () => (type === 'range' || type === 'number' ? +i.value : i.value);
     const usable = () => i.value !== '' && !(type === 'number' && !(+i.value > (props.min ?? -Infinity) - 1e-9));
     i.oninput = () => { if (usable()) set(path, value(), false); };
@@ -84,7 +85,7 @@ FH.panel = (function () {
     heading('EFFECTS');
     presets();
     const second = colour('fill.c2', 'Second colour');
-    if (!current.fill.c2) second.value = '#ffd166';
+    if (!current.fill.c2) FH.colour.set(second, '#ffd166');
     second.addEventListener('change', () => show(FH.editor.selected()));
     row('Gradient', toggle('gradient', !!current.fill.c2, () => ({ fill: { c2: current.fill.c2 ? null : second.value } })), second);
     row('Outline', range('outline.width', 0, 30), colour('outline.color', 'Outline colour'));
@@ -101,7 +102,7 @@ FH.panel = (function () {
   function shape() {
     heading('SHAPE');
     const second = colour('fill.c2', 'Second colour');
-    if (!current.fill.c2) second.value = '#ffd166';
+    if (!current.fill.c2) FH.colour.set(second, '#ffd166');
     second.addEventListener('change', () => show(FH.editor.selected()));
     row('Colour', colour('fill.c1', 'Colour'));
     row('Gradient', toggle('gradient', !!current.fill.c2, () => ({ fill: { c2: current.fill.c2 ? null : second.value } })), second);
@@ -163,6 +164,7 @@ FH.panel = (function () {
 
   function show(layer) {
     if (!root) return;
+    if (!current || !layer || current.id !== layer.id) FH.colour.close();
     current = layer;
     root.innerHTML = '';
     if (!layer) { root.appendChild(el('p', { className: 'empty', textContent: 'Click something on the artwork to edit it.' })); return; }

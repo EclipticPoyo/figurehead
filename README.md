@@ -61,4 +61,4 @@ Download the repo and open `editor.html` in a browser. No build or install. Font
 
 ## Licence
 
-[MIT](LICENSE). Includes [Fabric.js](https://fabricjs.com/) (MIT, [licence](lib/LICENSE-fabric.txt)). The fonts are loaded from Google Fonts under their own open licences. The artwork in the example covers belongs to its respective owners and is not covered by the MIT licence.
+[MIT](LICENSE). Includes [Fabric.js](https://fabricjs.com/) (MIT, [licence](lib/LICENSE-fabric.txt)) and [Coloris](https://github.com/mdbassit/coloris) (MIT, [licence](lib/LICENSE-coloris.txt)). The fonts are loaded from Google Fonts under their own open licences. The artwork in the example covers belongs to its respective owners and is not covered by the MIT licence.

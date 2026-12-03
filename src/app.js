@@ -134,4 +134,6 @@
     if (!await presence.othersExist()) await FH.store.pruneAssets();
   }).catch(e => console.error(e));
   FH.app = { openArtwork, showGallery, showNew };
+  // Lets the test page, which can't look inside a file:// frame, check that start-up finished.
+  addEventListener('message', e => { if (e.data && e.data.figurehead === 'status?') e.source.postMessage({ figurehead: 'status', ready: true }, '*'); });
 })();

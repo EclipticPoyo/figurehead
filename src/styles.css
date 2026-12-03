@@ -12,7 +12,6 @@ button:hover:not(:disabled){background:rgba(255,255,255,.14)}
 button:disabled{opacity:.4;cursor:default}
 button.on,button.primary,button.primary:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:#fff}
 select option{background:#22222c}
-input[type=color]{width:32px;height:30px;padding:0;border:0;background:none;cursor:pointer;flex:none}
 input[type=range]{accent-color:var(--accent);min-width:0;width:100%;margin:0}
 [hidden]{display:none!important}
 
@@ -112,3 +111,7 @@ h3{font-size:14px;margin:0 0 10px}
 .preview.blank{border:1px dashed #4a4a5a;color:#b4b4c2}
 .customsize{display:flex;gap:10px;align-items:center;margin-bottom:28px}
 .customsize input{width:110px}
+input.swatch{width:32px;height:28px;flex:none;padding:0;border:1px solid rgba(255,255,255,.3);border-radius:7px;color:transparent;cursor:pointer;font-size:0}
+#clr-picker.clr-picker{background:#1e1e27;border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.55)}
+#clr-picker .clr-color{background:#101016;border-color:var(--line);color:#ececf1}
+#clr-picker .eyedropper{color:#ececf1;order:10;margin:0 14px 14px;width:calc(100% - 28px)}

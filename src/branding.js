@@ -188,11 +188,11 @@ FH.branding = (function () {
     for (const kind of Object.keys(BRAND_OUT)) {
       const p = brandPanels[kind], r = res[kind], o = BRAND_OUT[kind];
       drawBranding(p.cv.getContext('2d'), o.w, o.h, kind, brand, r);
-      p.sw.value = r.hex;
+      FH.colour.set(p.sw, r.hex);
       p.badge.classList.toggle('hide', !r.auto);
       p.reset.classList.toggle('hide', !brand.over[kind]);
       if (p.tile) {
-        p.tile.value = r.tile;
+        FH.colour.set(p.tile, r.tile);
         p.tbadge.classList.toggle('hide', !r.tileAuto);
         p.treset.classList.toggle('hide', !brand.over.tile);
       }
@@ -228,6 +228,7 @@ FH.branding = (function () {
   function mount(element) {
     root = element;
     root.innerHTML = MARKUP;
+    const swatchAll = () => root.querySelectorAll('input[type=color]').forEach(i => FH.colour.input(i, i.getAttribute('value') || '#ffffff'));
     const brandGrid = $('#brandGrid');
     Object.keys(BRAND_OUT).forEach(kind => {
       const o = BRAND_OUT[kind];
@@ -253,6 +254,7 @@ FH.branding = (function () {
       p.btn.onclick = async () => FH.saveBlob(await renderBrandBlob(kind, brand), o.file);
     });
 
+    swatchAll();
     const font = $('#brandFont');
     FONT_LIST.forEach(f => font.add(new Option(f.name, f.name)));
     font.value = FONT.banner;

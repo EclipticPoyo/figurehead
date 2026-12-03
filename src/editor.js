@@ -323,6 +323,7 @@ FH.editor = (function () {
 
   function onKey(e) {
     if (!artwork || !els.stage.offsetParent || isTyping(e.target)) return;
+    if (e.target.closest && e.target.closest('#clr-picker')) return; // keys belong to the colour picker
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? travel(redoStack, undoStack) : travel(undoStack, redoStack); return; }
     if (mod && k === 'y') { e.preventDefault(); travel(redoStack, undoStack); return; }
