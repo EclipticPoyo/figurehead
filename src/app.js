@@ -39,6 +39,12 @@
     if (name !== 'editor') $('warning').hidden = true;
   }
 
+  function exportButtons(isSet) {
+    $('exportSet').hidden = !isSet;
+    $('exportLabel').textContent = isSet ? 'Export this cover' : 'Export';
+    $('export').classList.toggle('primary', !isSet);
+  }
+
   async function leaveEditor() {
     if (!FH.editor.artwork()) return;
     await saver.flush();
@@ -72,6 +78,7 @@
     if (await leaveEditor() === false) return;
     const fresh = await FH.store.get('sets', set.id).catch(() => null) || set;
     view('editor');
+    exportButtons(true);
     $('artName').value = fresh.name;
     $('status').textContent = '';
     $('warning').hidden = true;
@@ -88,6 +95,7 @@
     if (await leaveEditor() === false) return;
     const fresh = await FH.store.get('artworks', artwork.id).catch(() => null) || artwork;
     view('editor');
+    exportButtons(false);
     $('artName').value = fresh.name;
     $('status').textContent = '';
     $('warning').hidden = true;
@@ -145,6 +153,15 @@
     if (f) try { await FH.editor.addImage(f, pickSlot); } catch (e) { toast(e.message); }
   };
   FH.editor.onPick(pickImage);
+
+  $('exportSet').onclick = async () => {
+    FH.setedit.sync();
+    const set = FH.setedit.set(), format = FH.format();
+    const bare = set.pictureId ? set.items.filter(i => !i.assetId).map(i => i.title) : [];
+    if (bare.length && !await FH.ui.confirm(`These covers have no picture: ${bare.join(', ')}. Export anyway?`, { ok: 'Export' })) return;
+    try { FH.saveBlob(FH.makeZip(await FH.setedit.files(set, getAsset, format)), FH.fileNames([set.name], '.zip')[0]); }
+    catch (e) { toast(e.message); }
+  };
 
   $('export').onclick = async () => {
     const a = FH.editor.artwork();

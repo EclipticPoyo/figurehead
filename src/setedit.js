@@ -112,6 +112,16 @@ FH.setedit = (function () {
     return artwork;
   }
 
+  // Every cover as a picture file, named from its title.
+  async function files(which, assets, format) {
+    const names = FH.fileNames(which.items.map(i => i.title), FH.FORMATS[format].ext), out = [];
+    for (const [i, item] of which.items.entries()) {
+      const image = await FH.exportImage(FH.sets.artworkFor(which, item), assets, format);
+      out.push({ name: names[i], data: new Uint8Array(await image.arrayBuffer()) });
+    }
+    return out;
+  }
+
   // ---- the strip ----
   async function thumbnail(item, img) {
     const artwork = FH.sets.artworkFor(set, item), key = JSON.stringify(artwork.scene);
@@ -183,5 +193,5 @@ FH.setedit = (function () {
     FH.editor.onHistory(() => { if (set) { clearTimeout(timer); timer = setTimeout(draw, 250); } });
   }
 
-  return { mount, open, close, show, add, rename, move, remove, detach, sync, set: () => set, shown: () => shown };
+  return { files, mount, open, close, show, add, rename, move, remove, detach, sync, set: () => set, shown: () => shown };
 })();

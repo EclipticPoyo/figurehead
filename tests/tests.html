@@ -2220,6 +2220,37 @@ test('make_set_needs_a_title', async () => {
   assert(setNewHost.querySelector('#setCreate').disabled, 'can create with no titles');
 });
 
+// ---- exporting a set ----
+test('set_export_names_are_safe_and_unique', async () => {
+  const set = classicSet(['Anime', 'anime', '???']);
+  assertEqual((await FH.setedit.files(set, noAsset, 'png')).map(f => f.name), ['Anime.png', 'anime (2).png', 'artwork.png']);
+});
+
+test('set_export_each_has_artwork_size', async () => {
+  const set = FH.sets.create(FH.templates.builtin.find(t => t.type === 'square'), 'S', ['A', 'B']);
+  for (const f of await FH.setedit.files(set, noAsset, 'jpg')) {
+    const img = await blobImage(new Blob([f.data], { type: 'image/jpeg' }));
+    assertEqual([f.name.slice(-4), img.naturalWidth, img.naturalHeight], ['.jpg', 1000, 1000]);
+  }
+});
+
+test('multi_export_includes_sets', async () => {
+  await freshSets();
+  const a = art([], 'banner'); a.name = 'Anime';
+  await FH.store.put('artworks', a);
+  await FH.store.put('sets', FH.sets.create(FH.templates.builtin.find(t => t.type === 'banner'), 'Libraries', ['Anime', 'Music']));
+  await openGallery();
+  const real = FH.saveBlob, got = [];
+  FH.saveBlob = (blob, name) => got.push({ blob, name });
+  try {
+    galleryHost.querySelectorAll('.card input[type=checkbox]').forEach(c => { if (!c.checked) c.click(); });
+    buttonIn(galleryHost, 'Export selected (.zip)').click();
+    await until(() => got.length, 'zip');
+  } finally { FH.saveBlob = real; }
+  const text = new TextDecoder('latin1').decode(await got[0].blob.arrayBuffer());
+  for (const name of ['Anime.png', 'Anime (2).png', 'Music.png']) assert(text.toLowerCase().includes(name.toLowerCase()), 'missing ' + name);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

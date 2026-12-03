@@ -67,7 +67,9 @@ FH.gallery = (function () {
   function syncSelection() { exportButton.disabled = !chosen.size; }
 
   async function exportSelected() {
-    const items = (await FH.store.all('artworks')).filter(a => chosen.has(a.id)).sort((a, b) => b.updated - a.updated);
+    const picked = [...await FH.store.all('artworks'), ...await FH.store.all('sets')].filter(a => chosen.has(a.id)).sort((a, b) => b.updated - a.updated);
+    // A ticked set gives one file for each of its covers.
+    const items = picked.flatMap(a => (a.items ? a.items.map(item => FH.sets.artworkFor(a, item)) : [a]));
     const format = FH.format(), names = FH.fileNames(items.map(a => a.name), FH.FORMATS[format].ext), files = [];
     for (const [i, a] of items.entries()) {
       const image = await FH.exportImage(a, getAsset, format);
