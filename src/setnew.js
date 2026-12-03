@@ -21,7 +21,7 @@ FH.setnew = (function () {
     const s = state = {
       titles: [], pictures: [], // pictures: {id, blob, name, url}
       chosen: [], // the picture for each title, or null
-      template: null, type: 'cover', ticket: 0, dragged: null,
+      template: null, type: 'cover', ticket: 0,
       drop() { urls.forEach(URL.revokeObjectURL); },
     };
     const getAsset = async id => { const p = s.pictures.find(p => p.id === id); return p && p.blob; };
@@ -50,25 +50,47 @@ FH.setnew = (function () {
       s.titles = titles; s.chosen = kept;
     }
 
-    const grip = (img, picture) => {
-      img.draggable = true;
-      img.ondragstart = e => { s.dragged = picture; e.dataTransfer.setData('text/plain', ''); };
-      img.ondragend = () => { s.dragged = null; };
-    };
     // Dropping a picture on a title swaps the two; on the tray, it leaves the title empty.
-    const target = (node, index) => {
-      node.ondragover = e => { if (s.dragged) e.preventDefault(); };
-      node.ondrop = e => {
-        if (!s.dragged) return;
-        e.preventDefault(); e.stopPropagation();
-        const from = s.chosen.indexOf(s.dragged);
-        if (index !== null) {
-          const there = s.chosen[index];
-          s.chosen[index] = s.dragged;
-          if (from >= 0 && from !== index) s.chosen[from] = there;
-        } else if (from >= 0) s.chosen[from] = null;
-        s.dragged = null;
-        preview();
+    function place(picture, over) {
+      const from = s.chosen.indexOf(picture);
+      if (over.classList.contains('slot')) {
+        const index = +over.dataset.title, there = s.chosen[index];
+        s.chosen[index] = picture;
+        if (from >= 0 && from !== index) s.chosen[from] = there;
+      } else if (from >= 0) s.chosen[from] = null;
+      preview();
+    }
+    // Followed with pointer events, so a whole card can be picked up, by mouse or finger.
+    const grip = (node, picture) => {
+      node.classList.add('grip');
+      node.onpointerdown = down => {
+        if (down.button !== 0) return;
+        down.preventDefault(); // or the browser starts dragging the image itself
+        let ghost = null, over = null;
+        const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('.slot, .tray') || null;
+        const light = next => { over?.classList.remove('over'); over = next; over?.classList.add('over'); };
+        const move = e => {
+          if (e.pointerId !== down.pointerId || (!ghost && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 5)) return;
+          if (!ghost) {
+            ghost = el('img', { src: picture.url, alt: '', className: 'dragGhost' });
+            document.body.appendChild(ghost);
+          }
+          Object.assign(ghost.style, { left: e.clientX + 'px', top: e.clientY + 'px' });
+          light(under(e));
+        };
+        const end = e => {
+          if (e.pointerId !== down.pointerId) return;
+          document.removeEventListener('pointermove', move);
+          document.removeEventListener('pointerup', end);
+          document.removeEventListener('pointercancel', end);
+          const to = e.type === 'pointerup' && ghost && under(e);
+          ghost?.remove();
+          light(null);
+          if (to && state === s && element.contains(to)) place(picture, to);
+        };
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', end);
+        document.addEventListener('pointercancel', end);
       };
     };
 
@@ -80,8 +102,7 @@ FH.setnew = (function () {
         const picture = s.chosen[i], img = el('img', { alt: '' });
         const slot = el('div', { className: 'slot' }, img, el('span', { textContent: title }));
         slot.dataset.title = i;
-        if (picture) grip(img, picture);
-        target(slot, i);
+        if (picture) grip(slot, picture);
         slots.appendChild(slot);
         if (!set) return;
         set.items[i].assetId = picture ? picture.id : null;
@@ -145,7 +166,6 @@ FH.setnew = (function () {
     files.onchange = () => { const list = [...files.files]; files.value = ''; addFiles(list); };
     drop.ondragover = e => e.preventDefault();
     drop.ondrop = e => { e.preventDefault(); e.stopPropagation(); addFiles([...e.dataTransfer.files]); };
-    target(tray, null);
     create.onclick = async () => {
       const set = design();
       if (!set || !s.titles.length) return;

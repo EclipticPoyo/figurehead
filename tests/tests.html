@@ -2251,6 +2251,24 @@ test('multi_export_includes_sets', async () => {
   for (const name of ['Anime.png', 'Anime (2).png', 'Music.png']) assert(text.toLowerCase().includes(name.toLowerCase()), 'missing ' + name);
 });
 
+test('make_set_drag_by_the_card_swaps', async () => {
+  await openSetNew();
+  chooseFiles([await imageFile(40, 40, '#ff0000', 'movies.png'), await imageFile(40, 40, '#00ff00', 'series.png')]);
+  await until(() => setNewHost.querySelector('.slot[data-title="1"] img.has'), 'previews');
+  const slot = i => setNewHost.querySelector(`.slot[data-title="${i}"]`);
+  const centre = e => { const r = e.getBoundingClientRect(); return { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; };
+  slot(0).scrollIntoView({ block: 'center' });
+  const from = slot(0).querySelector('span'), a = centre(from), z = centre(slot(1));
+  const at = (type, target, p) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, isPrimary: true, ...p }));
+  at('pointerdown', from, a); at('pointermove', document, z);
+  await until(() => document.querySelector('.dragGhost')?.naturalWidth > 0, 'a picture that follows the pointer');
+  at('pointerup', document, z);
+  setNewHost.querySelector('#setCreate').click();
+  await until(() => made, 'created');
+  assertEqual([made.set.items[0].assetId, made.set.items[1].assetId], [made.assets[1].id, made.assets[0].id]);
+  assertEqual(document.querySelectorAll('.dragGhost').length, 0);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

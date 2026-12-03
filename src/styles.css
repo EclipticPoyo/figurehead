@@ -263,3 +263,6 @@ input.swatch{width:32px;height:26px;flex:none;padding:0;border:1px solid var(--l
 .tray[hidden]{display:none}
 .tray img{width:90px;height:56px;object-fit:cover;border-radius:6px;cursor:grab}
 .setActions{display:flex;justify-content:flex-end;margin:20px 0}
+.setnew .grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.setnew .over{border-color:var(--accent);background:var(--accent-soft)}
+.dragGhost{position:fixed;z-index:20;width:140px;height:88px;margin:-44px 0 0 -70px;object-fit:contain;pointer-events:none;opacity:.85;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))}
