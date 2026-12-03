@@ -112,6 +112,10 @@ Use a square, transparent, single-colour PNG (1024×1024 or larger) or SVG with 
 
 Download the repo and open `editor.html` in a browser. There is no build or install. You need to be online for the fonts.
 
+## AI disclaimer
+
+I used Claude Code to help build this tool.
+
 ## Licence
 
 [MIT](LICENSE). Includes [Fabric.js](https://fabricjs.com/) (MIT, [licence](lib/LICENSE-fabric.txt)) and [Coloris](https://github.com/mdbassit/coloris) (MIT, [licence](lib/LICENSE-coloris.txt)). The fonts are loaded from Google Fonts under their own open licences. The artwork in the example covers and screenshots belongs to its respective owners and is not covered by the MIT licence.
