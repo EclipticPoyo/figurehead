@@ -106,17 +106,22 @@ FH.gallery = (function () {
     root.append(el('div', { className: 'cards' }, ...items.map(card)));
   }
 
+  // One card on the New screen: a preview that picks it, and its name.
+  function startCard(name, preview, pick) {
+    return el('div', { className: 'template' },
+      el('button', { className: 'pick', title: 'Start from ' + name, onclick: pick }, preview),
+      el('span', { textContent: name }));
+  }
+
   function templateCard(t, onCreate, redraw) {
-    const img = el('img', { alt: t.name });
+    const img = el('img', { alt: '' });
     FH.thumbnail(t, getAsset, 480).then(blob => {
       img.onload = () => URL.revokeObjectURL(img.src);
       img.src = URL.createObjectURL(blob);
     }).catch(e => console.error(e));
-    const card = el('div', { className: 'template' },
-      el('button', { className: 'pick', title: 'Use ' + t.name, onclick: () => onCreate(FH.templates.instantiate(t)) }, img),
-      el('span', { textContent: t.name }));
+    const card = startCard(t.name, el('div', { className: 'preview' }, img), () => onCreate(FH.templates.instantiate(t)));
     if (!t.builtin) {
-      card.append(el('button', { textContent: 'Delete', onclick: async () => {
+      card.append(el('button', { className: 'remove', textContent: 'Delete', onclick: async () => {
         if (!confirm(`Delete the template "${t.name}"?`)) return;
         await FH.templates.remove(t.id);
         redraw();
@@ -125,36 +130,49 @@ FH.gallery = (function () {
     return card;
   }
 
-  // The New screen: a type, then a template or a blank canvas.
-  let newTicket = 0;
+  // The New screen: pick what you are making, then what to start from.
+  let newType = 'cover', newTicket = 0;
   async function showNew(element, onCreate) {
     const ticket = ++newTicket;
-    const rows = {};
+    const type = newType, size = FH.TYPES[type];
+    const redraw = () => showNew(element, onCreate);
+
+    const types = el('div', { className: 'types' }, ...Object.keys(FH.TYPES).map(t => {
+      const shape = el('i');
+      shape.style.aspectRatio = `${FH.TYPES[t].w} / ${FH.TYPES[t].h}`;
+      const button = el('button', { onclick: () => { newType = t; redraw(); } },
+        el('span', { className: 'shape' }, shape),
+        el('b', { textContent: typeName(t) }),
+        el('small', { textContent: t === 'custom' ? 'your size' : `${FH.TYPES[t].w}×${FH.TYPES[t].h}` }));
+      button.dataset.type = t;
+      button.setAttribute('aria-pressed', String(t === type));
+      return button;
+    }));
+
+    const starts = el('div', { className: 'starts' });
+    starts.dataset.type = type;
     element.innerHTML = '';
-    for (const type of ['cover', 'poster', 'banner', 'custom']) {
-      const size = FH.TYPES[type];
-      const row = el('div', { className: 'choices' });
-      const heading = el('h3', { textContent: type === 'custom' ? 'Custom size' : `${typeName(type)} · ${size.w}×${size.h}` });
-      if (type === 'custom') {
-        const side = (value, label) => el('input', { type: 'number', value, min: FH.MIN_SIDE, max: FH.MAX_SIDE, ariaLabel: label });
-        const w = side(size.w, 'Width'), h = side(size.h, 'Height');
-        row.append(w, el('span', { textContent: '×' }), h,
-          el('button', { textContent: 'Create', onclick: () => onCreate(FH.newArtwork('custom', { w: w.value, h: h.value })) }));
-      } else {
-        const blank = el('button', { className: 'blank', textContent: 'Blank', onclick: () => onCreate(FH.newArtwork(type)) });
-        blank.style.aspectRatio = `${size.w} / ${size.h}`;
-        row.append(blank);
-      }
-      row.dataset.type = type;
-      rows[type] = row;
-      element.append(heading, row);
+    element.append(el('div', { className: 'new' }, el('h3', { textContent: 'What are you making?' }), types));
+    const page = element.firstChild;
+
+    if (type === 'custom') {
+      const side = (value, label) => el('input', { type: 'number', value, min: FH.MIN_SIDE, max: FH.MAX_SIDE, ariaLabel: label });
+      const w = side(size.w, 'Width'), h = side(size.h, 'Height');
+      page.append(el('h3', { textContent: 'Size in pixels' }), el('div', { className: 'customsize' },
+        w, el('span', { textContent: '×' }), h,
+        el('button', { className: 'primary', textContent: 'Create', onclick: () => onCreate(FH.newArtwork('custom', { w: w.value, h: h.value })) })));
+    } else {
+      const blank = el('div', { className: 'preview blank', textContent: 'Blank' });
+      starts.append(startCard('Blank', blank, () => onCreate(FH.newArtwork(type))));
+      page.append(el('h3', { textContent: 'Start from' }));
     }
-    for (const [type, row] of Object.entries(rows)) {
-      // Without storage the built-ins still work.
-      const list = await FH.templates.list(type).catch(() => FH.templates.builtin.filter(t => t.type === type));
-      if (ticket !== newTicket) return;
-      row.append(...list.map(t => templateCard(t, onCreate, () => showNew(element, onCreate))));
-    }
+    page.append(starts);
+
+    // Without storage the built-ins still work.
+    const list = await FH.templates.list(type).catch(() => FH.templates.builtin.filter(t => t.type === type));
+    if (ticket !== newTicket) return;
+    if (type === 'custom' && list.length) page.insertBefore(el('h3', { textContent: 'Or start from your templates' }), starts);
+    starts.append(...list.map(t => templateCard(t, onCreate, redraw)));
   }
 
   return { mount, refresh, showNew, getAsset };

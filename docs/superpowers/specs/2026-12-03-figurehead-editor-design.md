@@ -60,7 +60,7 @@ Thumbnails of all saved artwork at their own shapes, each with its name and type
 
 ### New
 
-Choose a type, then a template or a blank canvas.
+Choose a type, then a template or a blank canvas. One type shows at a time: four type buttons on top (Cover selected first), an even grid of Blank and templates below (owner picked this layout).
 
 | Type | Size |
 | --- | --- |

@@ -125,16 +125,18 @@ function fadeObject(l) {
 FH.SlotRect = class extends fabric.Rect {
   _render(ctx) {
     super._render(ctx);
-    const size = Math.max(10, Math.min(this.width, this.height) * 0.09);
+    if (!this.labelled) return;
+    // In the corner, so it stays clear of titles laid over the slot.
+    const size = Math.max(10, Math.min(this.width, this.height) * 0.07);
     ctx.fillStyle = '#c9c9d6';
-    ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('Drop an image', 0, 0, this.width * 0.9);
+    ctx.font = `${size}px sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Drop an image', size * 0.7 - this.width / 2, size * 0.7 - this.height / 2, this.width * 0.9);
   }
 };
 
-function slotObject(l) {
+function slotObject(l, labelled) {
   const line = Math.max(1, Math.min(l.w, l.h) * 0.006);
-  return new FH.SlotRect({ ...centred(l), width: l.w - line, height: l.h - line, strokeWidth: line, stroke: '#8a8a9c', strokeDashArray: [line * 5, line * 4], fill: 'rgba(255,255,255,0.06)' });
+  return new FH.SlotRect({ labelled, ...centred(l), width: l.w - line, height: l.h - line, strokeWidth: line, stroke: '#8a8a9c', strokeDashArray: [line * 5, line * 4], fill: 'rgba(255,255,255,0.06)' });
 }
 
 // The picture always covers its frame; px and py say which part of the overflow shows.
@@ -161,7 +163,7 @@ function imageObject(l, el) {
   return new FH.Frame({ ...centred(l), width: l.w, height: l.h, strokeWidth: 0, picture: el, zoom: l.zoom, px: l.px, py: l.py, objectCaching: false });
 }
 
-FH.makeObject = async function (layer, getAsset, forExport) {
+FH.makeObject = async function (layer, getAsset, forExport, labels = true) {
   let obj;
   if (layer.type === 'text') obj = new FH.GlowText(layer.text, FH.textProps(layer));
   else if (layer.type === 'fade') obj = fadeObject(layer);
@@ -169,7 +171,7 @@ FH.makeObject = async function (layer, getAsset, forExport) {
     const src = layer.assetId ? await FH.source(layer.assetId, getAsset) : null;
     if (src) obj = imageObject(layer, adjusted(layer.assetId, src, layer.adjust));
     else if (forExport) return null;
-    else obj = slotObject(layer);
+    else obj = slotObject(layer, labels);
   }
   obj.set({ visible: !layer.hidden, selectable: !layer.locked, evented: !layer.locked && !layer.hidden });
   obj.layerId = layer.id;
@@ -178,11 +180,11 @@ FH.makeObject = async function (layer, getAsset, forExport) {
 
 // The one renderer: the on-screen editor, thumbnails and the PNG export all come through here.
 const latest = new WeakMap();
-FH.render = async function (canvas, scene, width, height, getAsset, { forExport = false } = {}) {
+FH.render = async function (canvas, scene, width, height, getAsset, { forExport = false, labels = true } = {}) {
   const ticket = (latest.get(canvas) || 0) + 1;
   latest.set(canvas, ticket);
   await FH.loadFonts(scene);
-  const objects = await Promise.all(scene.layers.map(l => FH.makeObject(l, getAsset, forExport)));
+  const objects = await Promise.all(scene.layers.map(l => FH.makeObject(l, getAsset, forExport, labels)));
   if (latest.get(canvas) !== ticket || canvas.disposed) return false; // a newer render has started
   canvas.remove(...canvas.getObjects());
   canvas.backgroundColor = scene.background;
@@ -211,7 +213,7 @@ FH.thumbnail = async function (artwork, getAsset, side = 360) {
   const canvas = new fabric.StaticCanvas(document.createElement('canvas'), { width, height, enableRetinaScaling: false, renderOnAddRemove: false });
   try {
     canvas.setZoom(k);
-    await FH.render(canvas, artwork.scene, artwork.width, artwork.height, getAsset);
+    await FH.render(canvas, artwork.scene, artwork.width, artwork.height, getAsset, { labels: false });
     const out = canvas.toCanvasElement(1);
     return await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('Could not create the thumbnail.')), 'image/png'));
   } finally {

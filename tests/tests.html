@@ -827,6 +827,53 @@ test('double_click_starts_typing', async () => {
   objectFor(l.id).exitEditing();
 });
 
+// ---- new screen ----
+let newHost, created;
+async function openNew() {
+  if (!newHost) { newHost = document.createElement('div'); document.body.appendChild(newHost); }
+  await FH.gallery.showNew(newHost, a => { created = a; });
+}
+const typeButton = t => newHost.querySelector(`.types [data-type="${t}"]`);
+const startNames = () => [...newHost.querySelectorAll('.starts .template > span')].map(s => s.textContent);
+
+test('new_screen_shows_one_type_at_a_time', async () => {
+  await freshStore();
+  await openNew();
+  assertEqual(newHost.querySelectorAll('.types button').length, 4);
+  assertEqual(typeButton('cover').getAttribute('aria-pressed'), 'true');
+  assertEqual(startNames(), ['Blank', 'Style A', 'Centred', 'Neon']);
+  typeButton('poster').click();
+  await until(() => startNames()[1] === 'Classic', 'poster templates');
+  assertEqual(startNames(), ['Blank', 'Classic', 'Framed', 'Headline']);
+  assertEqual([typeButton('poster').getAttribute('aria-pressed'), typeButton('cover').getAttribute('aria-pressed')], ['true', 'false']);
+  newHost.querySelector('.starts .pick').click();
+  assertEqual([created.type, created.scene.layers], ['poster', []]);
+});
+
+test('new_screen_custom_size', async () => {
+  await openNew();
+  typeButton('custom').click();
+  const [w, h] = newHost.querySelectorAll('input[type=number]');
+  w.value = 640; h.value = 480;
+  buttonIn(newHost, 'Create').click();
+  assertEqual([created.type, created.width, created.height], ['custom', 640, 480]);
+});
+
+test('slot_label_is_in_the_corner_and_not_in_thumbnails', async () => {
+  const a = art([FH.newLayer('image', { x: 200, y: 150, w: 400, h: 300 })], 'custom', { w: 400, h: 300 });
+  const light = (data, w, x0, y0, x1, y1) => {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (data[(y * w + x) * 4] > 150) return true;
+    return false;
+  };
+  const cv = new fabric.StaticCanvas(makeCanvas(400, 300), { width: 400, height: 300, enableRetinaScaling: false });
+  await FH.render(cv, a.scene, 400, 300, noAsset);
+  const screen = pixels(cv.getElement());
+  assert(light(screen, 400, 8, 8, 180, 60), 'no label in the corner');
+  assert(!light(screen, 400, 100, 120, 300, 180), 'label still sits where titles go');
+  const thumb = imagePixels(await blobImage(await FH.thumbnail(a, noAsset, 400)));
+  assert(!light(thumb, 400, 8, 8, 392, 292), 'thumbnail carries the label');
+});
+
 // ---- runner ----
 (async () => {
   const results = [];
