@@ -197,3 +197,18 @@ FH.exportPng = async function (artwork, getAsset) {
     await canvas.dispose();
   }
 };
+
+// A small PNG of the artwork in its own shape.
+FH.thumbnail = async function (artwork, getAsset, side = 360) {
+  const k = Math.min(1, side / Math.max(artwork.width, artwork.height));
+  const width = Math.max(1, Math.round(artwork.width * k)), height = Math.max(1, Math.round(artwork.height * k));
+  const canvas = new fabric.StaticCanvas(document.createElement('canvas'), { width, height, enableRetinaScaling: false, renderOnAddRemove: false });
+  try {
+    canvas.setZoom(k);
+    await FH.render(canvas, artwork.scene, artwork.width, artwork.height, getAsset);
+    const out = canvas.toCanvasElement(1);
+    return await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('Could not create the thumbnail.')), 'image/png'));
+  } finally {
+    await canvas.dispose();
+  }
+};

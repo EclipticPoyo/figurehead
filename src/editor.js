@@ -54,9 +54,11 @@ FH.editor = (function () {
     queued = true;
     rendering = rendering.then(async () => {
       queued = false;
+      if (!artwork) return;
       const active = canvas.getActiveObject();
       if (active && active.isEditing) return; // re-creating the object would end the typing
       await FH.render(canvas, artwork.scene, artwork.width, artwork.height, getAsset);
+      if (!artwork) return;
       applySelection();
       if (!dragged) list(); // thumbnails again, now that fonts and pictures have loaded
     }).catch(e => console.error(e));
@@ -386,7 +388,13 @@ FH.editor = (function () {
 
   return {
     mount, open, addImage, pan, panning: () => panId, select, add, update, remove, reorder, duplicate, startTyping, commit,
-    close: () => { commit(); artwork = null; },
+    close: () => {
+      const active = canvas.getActiveObject();
+      if (active && active.isEditing) active.exitEditing();
+      commit(); hideMenu(); panId = null; selected = null;
+      canvas.discardActiveObject();
+      artwork = null;
+    },
     artwork: () => artwork,
     scene: () => artwork.scene,
     canvas: () => canvas,

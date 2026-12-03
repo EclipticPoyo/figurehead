@@ -7,6 +7,8 @@
 <script src="../src/render.js"></script>
 <script src="../src/editor.js"></script>
 <script src="../src/panel.js"></script>
+<script src="../src/store.js"></script>
+<script src="../src/gallery.js"></script>
 <script>
 'use strict';
 const tests = [];
@@ -376,6 +378,128 @@ test('huge_image_exports', async () => {
   const data = imagePixels(await exportImage(E().artwork(), fromAssets));
   const i = (1075 * 1920 + 1915) * 4;
   assert(data[i] > 100 && data[0] > 100, 'huge picture exported blank or cut off');
+});
+
+// ---- saving and gallery ----
+const freshStore = async () => {
+  await FH.store.open('figurehead-test');
+  for (const kind of ['artworks', 'templates', 'assets']) for (const o of await FH.store.all(kind)) await FH.store.del(kind, o.id);
+};
+const settle = (ms = 100) => new Promise(r => setTimeout(r, ms));
+async function until(cond, what) {
+  for (let i = 0; i < 100; i++) { if (await cond()) return; await settle(30); }
+  throw new Error('never happened: ' + what);
+}
+
+test('artwork_and_asset_survive_reopen', async () => {
+  await freshStore();
+  const asset = { id: FH.newId(), blob: await solidBlob(20, 20, '#ff0000') };
+  const a = art([FH.newLayer('image', { assetId: asset.id })]);
+  await FH.store.put('assets', asset);
+  await FH.store.put('artworks', a);
+  await FH.store.open('figurehead-test');
+  assertEqual((await FH.store.get('artworks', a.id)).scene, a.scene);
+  assertEqual((await FH.store.get('assets', asset.id)).blob.size, asset.blob.size);
+});
+
+test('flush_saves_pending_edit', async () => {
+  await freshStore();
+  const a = art([textAt(10, 10)]), states = [];
+  const saver = FH.store.autosave(() => a, s => states.push(s));
+  a.scene.layers[0].text = 'edited'; saver.touch();
+  await saver.flush();
+  assertEqual((await FH.store.get('artworks', a.id)).scene.layers[0].text, 'edited');
+  assertEqual(states, ['Saving…', 'Saved']);
+});
+
+test('autosaves_on_its_own', async () => {
+  await freshStore();
+  const a = art([]);
+  FH.store.autosave(() => a).touch();
+  await until(async () => await FH.store.get('artworks', a.id), 'autosave after a change');
+});
+
+test('save_failure_reported', async () => {
+  await freshStore();
+  const a = art([]), states = [];
+  a.broken = () => {}; // cannot be stored, like a write that fails
+  const saver = FH.store.autosave(() => a, s => states.push(s));
+  saver.touch(); await saver.flush();
+  assert(states.at(-1).startsWith("Couldn't save: "), 'status was ' + states.at(-1));
+  delete a.broken; await saver.flush();
+  assertEqual(states.at(-1), 'Saved');
+});
+
+test('prune_keeps_assets_used_by_artworks_or_templates', async () => {
+  await freshStore();
+  for (const id of ['inArt', 'inTemplate', 'unused']) await FH.store.put('assets', { id, blob: new Blob([id]) });
+  await FH.store.put('artworks', art([FH.newLayer('image', { assetId: 'inArt' })]));
+  await FH.store.put('templates', { id: 't', scene: { background: '#000000', layers: [FH.newLayer('image', { assetId: 'inTemplate' })] } });
+  await FH.store.pruneAssets();
+  assertEqual((await FH.store.all('assets')).map(a => a.id).sort(), ['inArt', 'inTemplate']);
+});
+
+test('second_tab_warns', async () => {
+  let first = 0, second = 0, other = 0;
+  const a = FH.store.presence(() => first++), b = FH.store.presence(() => second++), c = FH.store.presence(() => other++);
+  a.set('one'); c.set('two'); await settle();
+  assertEqual([first, second, other], [0, 0, 0]);
+  b.set('one');
+  await until(() => first && second, 'both tabs warned');
+  assertEqual(other, 0);
+  assertEqual(await a.othersExist(), true);
+  a.close(); b.close(); c.close();
+});
+
+let galleryHost, opened;
+async function openGallery() {
+  if (!galleryHost) {
+    galleryHost = document.createElement('div');
+    document.body.appendChild(galleryHost);
+    FH.gallery.mount(galleryHost, { onOpen: a => { opened = a; }, onNew: () => { opened = 'new'; } });
+  }
+  await FH.gallery.refresh();
+}
+const buttonIn = (el, label) => [...el.querySelectorAll('button')].find(b => b.textContent === label);
+
+test('gallery_lists_shapes_and_opens', async () => {
+  await freshStore();
+  await openGallery();
+  buttonIn(galleryHost, '+ New').click();
+  assertEqual(opened, 'new');
+  const a = art([], 'banner'); a.name = 'Wide one';
+  await FH.store.put('artworks', a);
+  await openGallery();
+  const card = galleryHost.querySelector('.card');
+  assert(card.textContent.includes('Wide one') && card.textContent.includes('Banner'), card.textContent);
+  const img = card.querySelector('img');
+  await until(() => img.naturalWidth, 'thumbnail');
+  assert(Math.abs(img.naturalWidth / img.naturalHeight - 1000 / 185) < 0.2, 'thumbnail lost its shape');
+  img.click();
+  assertEqual(opened.id, a.id);
+});
+
+test('delete_needs_confirm', async () => {
+  await freshStore();
+  const a = art([]); await FH.store.put('artworks', a);
+  await openGallery();
+  const real = window.confirm;
+  try {
+    window.confirm = () => false;
+    buttonIn(galleryHost, 'Delete').click(); await settle(200);
+    assert(await FH.store.get('artworks', a.id), 'deleted without confirmation');
+    window.confirm = () => true;
+    buttonIn(galleryHost, 'Delete').click();
+    await until(async () => !(await FH.store.get('artworks', a.id)), 'delete');
+  } finally { window.confirm = real; }
+});
+
+test('duplicate_adds_a_copy', async () => {
+  await freshStore();
+  const a = art([textAt(1, 1)]); await FH.store.put('artworks', a);
+  await openGallery();
+  buttonIn(galleryHost, 'Duplicate').click();
+  await until(async () => (await FH.store.all('artworks')).length === 2, 'duplicate');
 });
 
 // ---- runner ----

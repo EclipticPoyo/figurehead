@@ -1,0 +1,117 @@
+// Start-up: switches screens and connects the editor to saving.
+'use strict';
+
+(function () {
+  const $ = id => document.getElementById(id);
+  const VIEWS = { gallery: 'galleryView', new: 'newView', editor: 'editorView' };
+  const memory = new Map(); // pictures of this session, so they still show if saving fails
+
+  const getAsset = async id => memory.get(id) || FH.gallery.getAsset(id);
+
+  let toastTimer;
+  function toast(message) {
+    $('toast').textContent = message; $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4000);
+  }
+
+  FH.editor.mount({ stage: $('stage'), layers: $('layers') });
+  FH.panel.mount($('right'));
+
+  const saver = FH.store.autosave(() => FH.editor.artwork(), status => {
+    $('status').textContent = status;
+    $('status').classList.toggle('bad', status.startsWith("Couldn't"));
+  });
+  const presence = FH.store.presence(() => { $('warning').hidden = false; });
+
+  function view(name) {
+    for (const [key, id] of Object.entries(VIEWS)) $(id).hidden = key !== name;
+    $('editorBar').hidden = name !== 'editor';
+    $('tabGallery').classList.toggle('on', name === 'gallery');
+    $('tabNew').classList.toggle('on', name === 'new');
+    if (name !== 'editor') $('warning').hidden = true;
+  }
+
+  async function leaveEditor() {
+    if (!FH.editor.artwork()) return;
+    await saver.flush();
+    if (saver.pending() && !confirm("This artwork couldn't be saved. Leave anyway and lose the latest changes?")) return false;
+    saver.drop();
+    FH.editor.close();
+    presence.set(null);
+  }
+
+  async function showGallery() {
+    if (await leaveEditor() === false) return;
+    view('gallery');
+    try { await FH.gallery.refresh(); } catch (e) { toast("Couldn't open your saved artwork: " + FH.store.reason(e)); }
+  }
+
+  async function showNew() {
+    if (await leaveEditor() === false) return;
+    view('new');
+    FH.gallery.showNew($('newView'), async artwork => { await openArtwork(artwork); saver.touch(); await saver.flush(); });
+  }
+
+  async function openArtwork(artwork) {
+    if (await leaveEditor() === false) return;
+    const fresh = await FH.store.get('artworks', artwork.id).catch(() => null) || artwork;
+    view('editor');
+    $('artName').value = fresh.name;
+    $('status').textContent = '';
+    $('warning').hidden = true;
+    await FH.editor.open(fresh, getAsset);
+    presence.set(fresh.id);
+  }
+
+  FH.gallery.mount($('galleryView'), { onOpen: openArtwork, onNew: showNew });
+  $('tabGallery').onclick = showGallery;
+  $('tabNew').onclick = showNew;
+
+  FH.editor.onChange(saver.touch);
+  FH.editor.onAsset(async asset => {
+    memory.set(asset.id, asset.blob);
+    try { await FH.store.put('assets', asset); } catch (e) { toast("Couldn't save that picture: " + FH.store.reason(e)); }
+  });
+  FH.editor.onHistory(() => { $('undo').disabled = !FH.editor.canUndo(); $('redo').disabled = !FH.editor.canRedo(); });
+  FH.editor.onMessage(toast);
+
+  $('undo').onclick = () => FH.editor.undo();
+  $('redo').onclick = () => FH.editor.redo();
+  $('artName').oninput = e => { FH.editor.artwork().name = e.target.value; saver.touch(); };
+  $('addText').onclick = () => {
+    const a = FH.editor.artwork();
+    const layer = FH.newLayer('text', { x: a.width / 2, y: a.height / 2, size: Math.round(Math.min(a.width / 8, a.height * 0.5)) });
+    FH.editor.add(layer);
+    FH.editor.startTyping(layer.id);
+  };
+
+  let pickSlot = null;
+  function pickImage(slotId) { pickSlot = slotId; $('file').click(); }
+  $('addImage').onclick = () => {
+    const l = FH.editor.selected();
+    pickImage(l && l.type === 'image' && !l.assetId && !l.locked ? l.id : null);
+  };
+  $('file').onchange = async () => {
+    const f = $('file').files[0]; $('file').value = '';
+    if (f) try { await FH.editor.addImage(f, pickSlot); } catch (e) { toast(e.message); }
+  };
+  FH.editor.onPick(pickImage);
+
+  $('export').onclick = async () => {
+    const a = FH.editor.artwork();
+    try { FH.saveBlob(await FH.exportPng(a, getAsset), (a.name.replace(/[<>:"/\\|?*]/g, '').trim() || 'artwork') + '.png'); }
+    catch (e) { toast(e.message); }
+  };
+
+  // Save at once when the tab is hidden or closed.
+  const saveNow = () => { saver.flush(); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+  addEventListener('pagehide', saveNow);
+  addEventListener('beforeunload', e => { if (saver.pending()) { saveNow(); e.preventDefault(); } });
+
+  showGallery().then(async () => {
+    if (!await presence.othersExist()) await FH.store.pruneAssets();
+  }).catch(e => console.error(e));
+  FH.app = { openArtwork, showGallery, showNew };
+})();

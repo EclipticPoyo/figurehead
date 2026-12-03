@@ -41,3 +41,25 @@ h4:first-child{margin-top:0}
 .menu{position:fixed;z-index:5;display:flex;flex-direction:column;padding:4px;background:#1e1e27;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
 .menu button{border:0;background:none;text-align:left}
 #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:6;padding:9px 14px;background:#3a2020;border:1px solid #a05a4a;border-radius:10px}
+nav{display:flex;gap:6px}
+header .editorbar{margin-left:8px}
+nav:has(~ .editorbar[hidden]){flex:1}
+#status{margin-right:auto;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status.bad{color:#ff9d7a}
+#artName{margin-right:0}
+#warning{padding:8px 14px;background:#4a3512;color:#ffd58a}
+.page{flex:1;min-height:0;overflow:auto;padding:24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;align-items:start}
+.card{background:var(--side);border:1px solid var(--line);border-radius:14px;padding:10px}
+.shot{height:190px;display:grid;place-items:center;overflow:hidden;border-radius:8px;background:#0a0a0e}
+.shot img{max-width:100%;max-height:190px;cursor:pointer}
+.name{margin-top:8px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.type{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:6px;margin-top:8px}
+.nothing{text-align:center;margin-top:15vh;color:var(--muted)}
+h3{font-size:14px;margin:0 0 10px}
+.choices{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:28px}
+.choices input[type=number]{width:100px}
+.blank{width:240px;max-height:280px}
+.choices[data-type=poster] .blank{width:160px}
+.choices[data-type=banner] .blank{width:420px;min-height:60px}

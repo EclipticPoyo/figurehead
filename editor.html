@@ -7,14 +7,19 @@
 </head><body>
 <header>
   <b>Figurehead</b>
-  <div class="editorbar" id="editorBar">
+  <nav><button id="tabGallery">My artwork</button><button id="tabNew">+ New</button></nav>
+  <div class="editorbar" id="editorBar" hidden>
     <input type="text" id="artName" maxlength="60" aria-label="Artwork name">
+    <span id="status" role="status"></span>
     <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
     <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
     <button id="export" class="primary">Export PNG</button>
   </div>
 </header>
-<main id="editorView">
+<div id="warning" role="alert" hidden>This artwork is open in another tab. Saving in one overwrites the other, so close one of them.</div>
+<section id="galleryView" class="page"></section>
+<section id="newView" class="page" hidden></section>
+<main id="editorView" hidden>
   <aside id="left">
     <div class="add"><button id="addText">+ Text</button><button id="addImage">+ Image</button></div>
     <input type="file" id="file" accept="image/*" hidden>
@@ -31,47 +36,7 @@
 <script src="src/backup.js"></script>
 <script src="src/editor.js"></script>
 <script src="src/panel.js"></script>
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-FH.editor.mount({ stage: $('stage'), layers: $('layers') });
-FH.panel.mount($('right'));
-FH.editor.onHistory(() => { $('undo').disabled = !FH.editor.canUndo(); $('redo').disabled = !FH.editor.canRedo(); });
-$('undo').onclick = () => FH.editor.undo();
-$('redo').onclick = () => FH.editor.redo();
-$('addText').onclick = () => {
-  const a = FH.editor.artwork();
-  const layer = FH.newLayer('text', { x: a.width / 2, y: a.height / 2, size: Math.round(Math.min(a.width / 8, a.height * 0.5)) });
-  FH.editor.add(layer);
-  FH.editor.startTyping(layer.id);
-};
-let toastTimer;
-function toast(message) {
-  $('toast').textContent = message; $('toast').hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4000);
-}
-let pickSlot = null;
-function pickImage(slotId) { pickSlot = slotId; $('file').click(); }
-$('addImage').onclick = () => {
-  const l = FH.editor.selected();
-  pickImage(l && l.type === 'image' && !l.assetId && !l.locked ? l.id : null);
-};
-$('file').onchange = async () => {
-  const f = $('file').files[0]; $('file').value = '';
-  if (f) try { await FH.editor.addImage(f, pickSlot); } catch (e) { toast(e.message); }
-};
-FH.editor.onPick(pickImage);
-FH.editor.onMessage(toast);
-const memory = new Map(); // replaced by saved storage in the next step
-FH.editor.onAsset(a => memory.set(a.id, a.blob));
-$('artName').oninput = e => { FH.editor.artwork().name = e.target.value; };
-$('export').onclick = async () => {
-  const a = FH.editor.artwork();
-  FH.saveBlob(await FH.exportPng(a, FH.editor.getAsset), (a.name.replace(/[<>:"/\|?*]/g, '').trim() || 'artwork') + '.png');
-};
-const first = FH.newArtwork('cover');
-$('artName').value = first.name;
-FH.editor.open(first, async id => memory.get(id));
-</script>
+<script src="src/store.js"></script>
+<script src="src/gallery.js"></script>
+<script src="src/app.js"></script>
 </body></html>
