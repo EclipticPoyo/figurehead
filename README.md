@@ -21,8 +21,11 @@ Make library covers, posters and banners from your own pictures and words, and a
 
 2. Drop a picture onto the artwork, or use **+ Image**. Double-click a picture to drag it around inside its frame; side handles crop it.
 3. **+ Text** adds words; double-click to type. Drag to move, drag a corner to resize. Pick a font, a one-click style, or set gradient, outline, shadow and glow yourself.
-4. **+ Fade** adds a gradient for text to sit on.
-5. **Export PNG**. In Jellyfin: library → **Edit images** → upload.
+4. **+ Fade** adds a gradient for text to sit on, from the bottom, top, left or right.
+5. **+ Shape** adds a rectangle, ellipse or line. **Slant** tilts the sides of a rectangle or a picture frame.
+6. **Export PNG**. In Jellyfin: library → **Edit images** → upload.
+
+Items snap to the edges, centre and margin of the artwork and to each other; hold **Alt** to place freely. Drag the handle above an item to rotate it, or use **Angle**.
 
 Arrow keys nudge (Shift for bigger steps), right-click reorders and duplicates, Ctrl+Z and Ctrl+Y undo and redo. Pictures larger than 4096 px are scaled to 4096 px.
 

@@ -113,11 +113,15 @@ FH.textProps = function (l) {
   };
 };
 
+const FADE_COORDS = {
+  bottom: { x1: 0, y1: 1, x2: 0, y2: 0 }, top: { x1: 0, y1: 0, x2: 0, y2: 1 },
+  left: { x1: 0, y1: 0, x2: 1, y2: 0 }, right: { x1: 1, y1: 0, x2: 0, y2: 0 },
+};
 function fadeObject(l) {
   const n = parseInt(l.color.slice(1), 16), rgb = `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`;
   return new fabric.Rect({
     ...centred(l), width: l.w, height: l.h, strokeWidth: 0,
-    fill: new fabric.Gradient({ type: 'linear', gradientUnits: 'percentage', coords: { x1: 0, y1: 1, x2: 0, y2: 0 }, colorStops: [{ offset: 0, color: `rgba(${rgb},${l.opacity})` }, { offset: 1, color: `rgba(${rgb},0)` }] }),
+    fill: new fabric.Gradient({ type: 'linear', gradientUnits: 'percentage', coords: FADE_COORDS[l.from] || FADE_COORDS.bottom, colorStops: [{ offset: 0, color: `rgba(${rgb},${l.opacity})` }, { offset: 1, color: `rgba(${rgb},0)` }] }),
   });
 }
 

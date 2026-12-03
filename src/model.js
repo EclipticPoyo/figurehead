@@ -31,7 +31,7 @@ const DEFAULTS = {
     shape: 'rect', // 'rect' | 'ellipse' | 'line'
     w: 600, h: 300, fill: { c1: '#7c6cff', c2: null }, outline: { width: 0, color: '#ffffff' }, opacity: 1, slant: 0,
   }),
-  fade: () => ({ w: 1920, h: 700, color: '#000000', opacity: 0.85 }),
+  fade: () => ({ w: 1920, h: 700, color: '#000000', opacity: 0.85, from: 'bottom' }), // from: the opaque side
 };
 const NAMES = { text: 'Text', image: 'Image', fade: 'Fade', shape: 'Shape' };
 const base = type => ({ id: FH.newId(), type, name: NAMES[type], x: 0, y: 0, angle: 0, hidden: false, locked: false });
@@ -42,6 +42,12 @@ FH.merge = function (target, patch) {
   const out = { ...target };
   for (const [k, v] of Object.entries(patch || {})) out[k] = isObject(v) && isObject(out[k]) ? { ...out[k], ...v } : v;
   return out;
+};
+
+// Where a fade sits: against its side, spanning the artwork, reaching `reach` pixels in.
+FH.fadeBox = function (from, reach, W, H) {
+  if (from === 'left' || from === 'right') return { x: from === 'left' ? reach / 2 : W - reach / 2, y: H / 2, w: reach, h: H };
+  return { x: W / 2, y: from === 'top' ? reach / 2 : H - reach / 2, w: W, h: reach };
 };
 
 FH.newLayer = (type, overrides) => FH.merge({ ...base(type), ...DEFAULTS[type]() }, overrides);

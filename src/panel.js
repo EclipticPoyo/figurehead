@@ -129,17 +129,32 @@ FH.panel = (function () {
 
   function fade() {
     heading('FADE');
-    const height = range('h', 20, FH.editor.artwork().height);
-    const bottom = current.y + current.h / 2;
-    // The fade grows upwards: its bottom edge stays where it is.
+    const { width: W, height: H } = FH.editor.artwork();
+    const from = select('from', ['bottom', 'top', 'left', 'right']);
+    // A new direction moves the fade to that side, reaching about two thirds of the way across.
+    from.onchange = () => {
+      const across = from.value === 'left' || from.value === 'right';
+      const was = current.from === 'left' || current.from === 'right';
+      const reach = across === was ? (across ? current.w : current.h) : Math.round((across ? W : H) * 0.65);
+      FH.editor.update(current.id, { from: from.value, ...FH.fadeBox(from.value, reach, W, H) });
+    };
+    row('From', from);
+
+    const across = current.from === 'left' || current.from === 'right';
+    const key = across ? 'w' : 'h';
+    const reach = range(key, 20, across ? W : H);
+    // The side it comes from stays where it is.
+    const low = current.from === 'top' || current.from === 'left';
+    const centre = across ? 'x' : 'y';
+    const edge = current[centre] + (low ? -1 : 1) * current[key] / 2;
     const apply = record => {
-      const patch = { h: +height.value, y: bottom - height.value / 2 };
+      const patch = { [key]: +reach.value, [centre]: edge + (low ? 1 : -1) * reach.value / 2 };
       current = FH.merge(current, patch);
       FH.editor.update(current.id, patch, { record, panel: false });
     };
-    height.oninput = () => apply(false);
-    height.onchange = () => apply(true);
-    row('Height', height);
+    reach.oninput = () => apply(false);
+    reach.onchange = () => apply(true);
+    row('Reach', reach);
     row('Strength', range('opacity', 0, 1, 0.01));
     row('Colour', colour('color', 'Fade colour'));
   }

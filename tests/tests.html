@@ -1072,6 +1072,35 @@ test('add_shape_from_the_editor', async () => {
   assertEqual(t.scene.layers.length, 4);
 });
 
+// ---- fade direction ----
+test('fade_is_opaque_on_its_own_side', async () => {
+  const edges = { bottom: [50, 98], top: [50, 1], left: [1, 50], right: [98, 50] };
+  const opposite = { bottom: 'top', top: 'bottom', left: 'right', right: 'left' };
+  for (const from of Object.keys(edges)) {
+    const a = art([FH.newLayer('fade', { x: 50, y: 50, w: 100, h: 100, color: '#ff0000', opacity: 1, from })], 'custom', { w: 100, h: 100 });
+    a.scene.background = '#000000';
+    const data = imagePixels(await exportImage(a));
+    const red = ([x, y]) => data[(y * 100 + x) * 4];
+    assert(red(edges[from]) > 240 && red(edges[opposite[from]]) < 15, from + ' fade is the wrong way round');
+  }
+});
+
+test('changing_direction_moves_the_fade_to_that_side', async () => {
+  await openEditor('cover');
+  const f = FH.addFade();
+  const from = side => {
+    const s = settings().querySelector('[data-path="from"]');
+    s.value = side; s.dispatchEvent(new Event('change'));
+    const l = layerById(f.id);
+    return [l.from, l.x, l.y, l.w, l.h];
+  };
+  assertEqual(from('left'), ['left', 624, 540, 1248, 1080]);
+  slide('w', [400]);
+  assertEqual([layerById(f.id).x, layerById(f.id).w], [200, 400]);
+  assertEqual(from('top'), ['top', 960, 351, 1920, 702]); // a new axis starts at 65% again
+  assertEqual(from('right')[1] + layerById(f.id).w / 2, 1920);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

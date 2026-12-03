@@ -11,7 +11,7 @@ A tool to design artwork for your media server.
 ## The editor
 
 - Opens from `file://` and from Pages: classic scripts sharing one `FH` global, no build step, no ES module imports, no installs. Fabric.js 7.4.0 is vendored in `lib/`.
-- `src/model.js` (the plain scene model, the source of truth), `render.js` (the one renderer for screen, thumbnails and PNG), `editor.js` (selection, layers, undo), `panel.js` (right-hand settings), `store.js` (IndexedDB, autosave), `gallery.js`, `templates.js`, `backup.js` (backup file, zip), `branding.js` (ported from the demo; outputs must stay identical), `app.js` (start-up and screens).
+- `src/model.js` (the plain scene model, the source of truth), `snap.js` (snap maths), `render.js` (the one renderer for screen, thumbnails and PNG), `editor.js` (selection, layers, undo), `panel.js` (right-hand settings), `store.js` (IndexedDB, autosave), `gallery.js`, `templates.js`, `backup.js` (backup file, zip), `branding.js` (ported from the demo; outputs must stay identical), `app.js` (start-up and screens).
 - Fabric's GPU filters cut off anything past 4096px, so pictures go through `FH.fitImage` first.
 - Tests: `node --experimental-websocket tests/run.js [name-filter]` runs `tests/tests.html` in headless Edge (needs network for fonts). `--shot <page> <out.png> <w> <h> [script]` takes a screenshot.
 - `outputs_match_demo` reads `cover-maker.html`; drop that test when the demo is removed.

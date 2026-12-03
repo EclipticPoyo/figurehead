@@ -346,7 +346,8 @@ FH.editor = (function () {
       x.font = `${FH.fontWeight(l.font)} 26px "${l.font}"`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = l.fill.c1; x.fillText(l.text.split('\n')[0], 48, 28, 90);
     } else if (l.type === 'fade') {
-      const g = x.createLinearGradient(0, 54, 0, 0); g.addColorStop(0, l.color); g.addColorStop(1, 'rgba(128,128,128,0)');
+      const ends = { bottom: [0, 54, 0, 0], top: [0, 0, 0, 54], left: [0, 0, 96, 0], right: [96, 0, 0, 0] };
+      const g = x.createLinearGradient(...ends[l.from]); g.addColorStop(0, l.color); g.addColorStop(1, 'rgba(128,128,128,0)');
       x.fillStyle = g; x.fillRect(0, 0, 96, 54);
     } else if (l.type === 'shape') {
       x.fillStyle = l.fill.c1; x.beginPath();
