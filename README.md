@@ -2,7 +2,7 @@
 
 Make matching Jellyfin images from your own artwork, in your browser:
 
-- **Library covers:** four 1920×1080 covers (Movies, Series, Anime, Music).
+- **Library covers:** 1920×1080 covers for Movies, Series, Anime, Music and any other library you name.
 - **Server branding:** icon, favicon, light/dark banners and a 3840×2160 (4K) splash screen from one logo and a server name.
 
 **[Open the app](https://eclipticpoyo.github.io/jellyfin-branding-studio/)**
@@ -11,9 +11,9 @@ Make matching Jellyfin images from your own artwork, in your browser:
 
 ## Library covers
 
-1. Drop an image on each library, drag to position it, and set zoom and fade.
-2. Pick a title **Font** and adjust **Size** and **Brightness** at the top (applies to all four covers).
-3. Export one cover, or **Export all (.zip)**.
+1. Drop an image on each library, drag to position it, and set zoom and fade. For other libraries, use **+ Add cover** and type a title.
+2. Pick a title **Font** and adjust **Size** and **Brightness** at the top (applies to all covers).
+3. Export one cover, or **Export all (.zip)**, which includes every cover that has an image. Custom covers also need a title, which becomes the file name. Nothing is saved when you reload the page.
 4. In Jellyfin: library → **Edit images** → upload the PNG.
 
 ## Server branding

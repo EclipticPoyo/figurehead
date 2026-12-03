@@ -30,6 +30,9 @@ canvas.drag{cursor:grabbing}
 .tabs button:hover:not(:disabled){background:none;color:#eee}
 .tabs button[aria-selected=true]{color:#fff;border-bottom-color:#5b7cff}
 section[hidden]{display:none}
+.customhead{font-size:16px;margin:32px 0 12px}
+.titlerow{display:flex;gap:8px;margin-bottom:12px}
+.titlerow input{flex:1;min-width:0}
 .textctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px;color:#aaa;margin:0 0 20px}
 .textctl label{display:flex;gap:8px;align-items:center}
 .logobar{display:grid;grid-template-columns:1fr;gap:12px;margin:16px 0 24px}
@@ -61,13 +64,16 @@ input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;bord
 <section id="covers">
 <p class="sub">Drop an image on each library, drag to position it, then export 1920×1080 PNGs.</p>
 <div class="textctl">
-  <strong>Cover text (all four covers)</strong>
+  <strong>Cover text (all covers)</strong>
   <label>Size <input type="range" id="textSize" min="0.5" max="1.6" step="0.01" value="1"></label>
   <label>Brightness <input type="range" id="textBright" min="0.3" max="1" step="0.01" value="1"></label>
   <label>Font <select id="coverFont"></select></label>
   <button id="textReset">Reset text</button>
 </div>
 <div class="grid" id="grid"></div>
+<h2 class="customhead">Custom covers</h2>
+<div class="grid" id="customGrid"></div>
+<div class="actions"><button id="addCover">+ Add cover</button></div>
 </section>
 
 <section id="branding" hidden>
@@ -326,8 +332,8 @@ function exportNames(titles) {
   });
 }
 
-function exportPng(state, title) {
-  return renderBlob(state, title).then(b => saveBlob(b, title + '.png'));
+function exportPng(state, title, name) {
+  return renderBlob(state, title).then(b => saveBlob(b, name));
 }
 
 // Minimal zip writer (store only, no compression: PNGs are already compressed).
@@ -360,38 +366,60 @@ const exportAllBtn = document.getElementById('exportAll');
 let currentTab = 'covers';
 // One header button: "Export all" exports the covers or the branding set, depending on the active tab.
 function syncExportAll() {
-  exportAllBtn.disabled = currentTab === 'covers' ? !panels.some(p => p.s.img) : !brand.img;
+  exportAllBtn.disabled = currentTab === 'covers' ? !refreshCovers().some(Boolean) : !brand.img;
+}
+// Updates every cover's export button, since one title can change another's number.
+// Returns each panel's file name, or null if it can't be exported.
+function refreshCovers() {
+  const names = exportNames(panels.map(p => p.title));
+  return panels.map((p, i) => { p.update(names[i]); return p.s.img ? names[i] : null; });
 }
 
-TITLES.forEach(title => {
+// fixedTitle is null for a custom cover, whose title comes from its text box.
+function addPanel(parent, fixedTitle) {
+  const custom = fixedTitle === null;
   const s = { img: null, px: .5, py: .5, zoom: 1, fade: .85 };
   const el = document.createElement('div'); el.className = 'panel';
   el.innerHTML = `
+    ${custom ? '<div class="titlerow"><input type="text" class="title" maxlength="40" placeholder="Title, e.g. Documentaries" aria-label="Cover title"><button class="remove">Remove</button></div>' : ''}
     <div class="stage"><canvas width="960" height="540"></canvas>
-      <div class="prompt">Drop an image here or click to choose<br>(${title})</div></div>
+      <div class="prompt">Drop an image here or click to choose${custom ? '' : `<br>(${fixedTitle})`}</div></div>
     <div class="controls">
       <label>Zoom</label><input type="range" class="zoom" min="1" max="3" step="0.01" value="1">
       <label>Fade</label><input type="range" class="fade" min="0" max="1" step="0.01" value="0.85">
     </div>
-    <div class="actions"><button class="choose">Choose image</button><button class="export primary" disabled>Export ${title}.png</button></div>
+    <div class="actions"><button class="choose">Choose image</button><button class="export primary" disabled></button></div>
     <div class="msg"></div>
     <input type="file" accept="image/*" hidden>`;
-  grid.appendChild(el);
+  parent.appendChild(el);
   const stage = el.querySelector('.stage'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
   const prompt = el.querySelector('.prompt'), msg = el.querySelector('.msg'), file = el.querySelector('input[type=file]');
   const expBtn = el.querySelector('.export');
-  const redraw = () => drawCover(ctx, 960, 540, s, title);
+  const titleBox = el.querySelector('input.title');
+  const panel = {
+    s, custom,
+    get title() { return custom ? titleBox.value : fixedTitle; },
+    redraw: () => drawCover(ctx, 960, 540, s, panel.title.trim()),
+    update(name) {
+      expBtn.textContent = name ? `Export ${name}` : 'Export';
+      expBtn.disabled = !(s.img && name);
+      msg.textContent = [note, s.img && !name ? 'Add a title to export.' : ''].filter(Boolean).join(' ');
+    },
+  };
+  const redraw = panel.redraw;
+  let note = ''; // image error or warning
 
   function load(f) {
-    msg.textContent = '';
-    if (!f || !f.type.startsWith('image/')) { msg.textContent = 'That file is not an image.'; return; }
+    note = '';
+    if (!f || !f.type.startsWith('image/')) { note = 'That file is not an image.'; syncExportAll(); return; }
     const img = new Image();
     img.onload = () => {
       s.img = img; s.px = s.py = .5; s.zoom = 1; el.querySelector('.zoom').value = 1;
-      prompt.classList.add('hide'); expBtn.disabled = false; syncExportAll(); redraw();
-      if (img.naturalWidth < W || img.naturalHeight < H) msg.textContent = `Image is ${img.naturalWidth}×${img.naturalHeight}; it will be scaled up to fill 1920×1080.`;
+      prompt.classList.add('hide'); redraw();
+      if (img.naturalWidth < W || img.naturalHeight < H) note = `Image is ${img.naturalWidth}×${img.naturalHeight}; it will be scaled up to fill 1920×1080.`;
+      syncExportAll();
     };
-    img.onerror = () => { msg.textContent = 'Could not read that image.'; };
+    img.onerror = () => { note = 'Could not read that image.'; syncExportAll(); };
     img.src = URL.createObjectURL(f);
   }
   el.querySelector('.choose').onclick = () => file.click();
@@ -402,7 +430,11 @@ TITLES.forEach(title => {
   stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('over'); load(e.dataTransfer.files[0]); });
   el.querySelector('.zoom').oninput = e => { s.zoom = +e.target.value; redraw(); };
   el.querySelector('.fade').oninput = e => { s.fade = +e.target.value; redraw(); };
-  expBtn.onclick = () => exportPng(s, title);
+  expBtn.onclick = () => { const name = refreshCovers()[panels.indexOf(panel)]; if (name) exportPng(s, panel.title.trim(), name); };
+  if (custom) {
+    titleBox.oninput = () => { redraw(); syncExportAll(); };
+    el.querySelector('.remove').onclick = () => { panels.splice(panels.indexOf(panel), 1); el.remove(); syncExportAll(); };
+  }
 
   // Drag to reposition: pan is a 0..1 fraction of the image overflow on each axis.
   let drag = null;
@@ -422,15 +454,21 @@ TITLES.forEach(title => {
   const end = () => { drag = null; cv.classList.remove('drag'); };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 
-  panels.push({ s, title, redraw });
+  panels.push(panel);
   redraw();
-});
+  syncExportAll();
+}
+TITLES.forEach(title => addPanel(grid, title));
+document.getElementById('addCover').onclick = () => addPanel(document.getElementById('customGrid'), null);
 
 async function exportCoversZip() {
   const files = [];
-  for (const p of panels) if (p.s.img) {
-    const b = await renderBlob(p.s, p.title);
-    files.push({ name: p.title + '.png', data: new Uint8Array(await b.arrayBuffer()) });
+  const names = refreshCovers();
+  // Snapshot first: panels can be removed while the PNGs render.
+  const jobs = panels.map((p, i) => ({ s: p.s, title: p.title.trim(), name: names[i] })).filter(j => j.name);
+  for (const j of jobs) {
+    const b = await renderBlob(j.s, j.title);
+    files.push({ name: j.name, data: new Uint8Array(await b.arrayBuffer()) });
   }
   if (files.length) saveBlob(makeZip(files), 'Jellyfin-Covers.zip');
 }
