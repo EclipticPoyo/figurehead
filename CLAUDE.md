@@ -1,11 +1,21 @@
-# Jellyfin Branding Studio
+# Figurehead
+
+A tool to design artwork for your media server.
+
+## Status
+
+- The current app is the **technical demo**, tagged `tech-demo`. It was called Jellyfin Branding Studio.
+- Next is a lightweight in-browser design tool, built in this repo. It is still being brainstormed; no design is approved.
+- `design.md`, the old specs and everything below this section describe the demo only. They do not limit the new design.
+- The GitHub repo is private and GitHub Pages is off.
+
+## The demo
 
 Single-file local tool that makes matching 1920x1080 Jellyfin library covers (Movies, Series, Anime, Music, plus custom-titled ones) from user-supplied images, and a server branding set (icon, favicon, two banners, splash) from one logo and a server name.
 
 ## Layout
 
 - `cover-maker.html`: the whole app (HTML, CSS, JS). Open it directly in a browser; there is no build step, server or dependency install.
-- `index.html`: tiny redirect to `cover-maker.html` so GitHub Pages serves the app at the site root (https://eclipticpoyo.github.io/jellyfin-branding-studio/ after the GitHub repo rename). Pages serves `main`, root folder.
 - `design.md`: approved cover design. Treat it as the spec; don't re-litigate decisions listed under "Decided by user".
 - `docs/superpowers/specs/`: the Branding Studio design (approved; don't reopen its decisions).
 - `docs/superpowers/plans/`: implementation plans, including Review Focus edge cases.

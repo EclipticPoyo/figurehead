@@ -1,11 +1,13 @@
-# Jellyfin Branding Studio
+# Figurehead
+
+A tool to design artwork for your media server.
+
+> This is the **technical demo**. It covers Jellyfin only, and a more flexible design tool is being worked out.
 
 Make matching Jellyfin images from your own artwork, in your browser:
 
 - **Library covers:** 1920×1080 covers for Movies, Series, Anime, Music and any other library you name.
 - **Server branding:** icon, favicon, light/dark banners and a 3840×2160 (4K) splash screen from one logo and a server name.
-
-**[Open the app](https://eclipticpoyo.github.io/jellyfin-branding-studio/)**
 
 ![Four example library covers: Movies, Series, Anime and Music](examples/covers-grid.jpg)
 
