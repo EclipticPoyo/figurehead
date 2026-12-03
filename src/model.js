@@ -5,11 +5,27 @@ window.FH = window.FH || {};
 FH.TYPES = { cover: { w: 1920, h: 1080 }, poster: { w: 1000, h: 1500 }, banner: { w: 1000, h: 185 }, square: { w: 1000, h: 1000 }, thumbnail: { w: 1280, h: 720 }, custom: { w: 1920, h: 1080 } };
 FH.MIN_SIDE = 16;
 FH.MAX_SIDE = 8000;
-FH.FONTS = [
-  { name: 'Anton', w: 400 }, { name: 'Bebas Neue', w: 400 }, { name: 'Oswald', w: 600 }, { name: 'League Gothic', w: 400 },
-  { name: 'Archivo Black', w: 400 }, { name: 'Montserrat', w: 800 }, { name: 'Poppins', w: 700 },
-  { name: 'Playfair Display', w: 800 }, { name: 'Cinzel', w: 700 }, { name: 'Russo One', w: 400 }, { name: 'Inter', w: 600 },
-];
+// Listed by group, in the order the font menu shows them.
+FH.FONTS = Object.entries({
+  'Display and sans': [
+    { name: 'Anton', w: 400 }, { name: 'Bebas Neue', w: 400 }, { name: 'Oswald', w: 600 }, { name: 'League Gothic', w: 400 },
+    { name: 'Archivo Black', w: 400 }, { name: 'Montserrat', w: 800 }, { name: 'Poppins', w: 700 }, { name: 'Russo One', w: 400 },
+    { name: 'Inter', w: 600 },
+  ],
+  'Serif': [
+    { name: 'Playfair Display', w: 800 }, { name: 'Cinzel', w: 700 }, { name: 'DM Serif Display', w: 400 }, { name: 'Abril Fatface', w: 400 },
+    { name: 'Cormorant Garamond', w: 700 }, { name: 'Yeseva One', w: 400 }, { name: 'Cinzel Decorative', w: 700 }, { name: 'Fraunces', w: 800 },
+  ],
+  'Avant-garde': [
+    { name: 'Syne', w: 800 }, { name: 'Unbounded', w: 700 }, { name: 'Italiana', w: 400 }, { name: 'Poiret One', w: 400 },
+    { name: 'Big Shoulders Display', w: 800 }, { name: 'Major Mono Display', w: 400 },
+  ],
+  'Stylised': [
+    { name: 'Monoton', w: 400 }, { name: 'Limelight', w: 400 }, { name: 'Bungee', w: 400 }, { name: 'Righteous', w: 400 },
+    { name: 'Orbitron', w: 800 }, { name: 'Pirata One', w: 400 }, { name: 'Rye', w: 400 }, { name: 'Creepster', w: 400 },
+    { name: 'Permanent Marker', w: 400 },
+  ],
+}).flatMap(([group, fonts]) => fonts.map(f => ({ ...f, group })));
 FH.fontWeight = name => (FH.FONTS.find(f => f.name === name) || { w: 400 }).w;
 // The curve a text layer is drawn with: only a single line of two or more letters bends.
 FH.curveOf = l => (!l.text || l.text.includes('\n') || [...l.text].length < 2 ? 0 : Math.min(360, Math.max(-360, l.curve || 0)));

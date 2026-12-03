@@ -2839,6 +2839,26 @@ test('send_button_is_purple', async () => {
   assert(window.fixtures.editor.includes('<button id="send" class="primary"'), 'not the accent colour');
 });
 
+test('fonts_grouped_and_loaded', async () => {
+  assertEqual(FH.FONTS.length, 32);
+  const link = window.fixtures.editor.split('+').join(' ');
+  for (const f of FH.FONTS) assert(link.includes('family=' + f.name), f.name + ' not requested by the page');
+  const layer = arc();
+  await openEditor('cover', [layer]);
+  E().select(layer.id);
+  await settle();
+  const list = settings().querySelector('.options');
+  assertEqual([...list.querySelectorAll('.group-name')].map(h => h.textContent), ['Display and sans', 'Serif', 'Avant-garde', 'Stylised']);
+  assertEqual(list.querySelectorAll('[role=option]').length, 32);
+  // Arrow keys step over the headings.
+  list.hidden = false;
+  const options = [...list.querySelectorAll('[role=option]')];
+  const serif = options.findIndex(o => o.textContent === 'Playfair Display');
+  options[serif - 1].focus();
+  options[serif - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  assertEqual(document.activeElement.textContent, 'Playfair Display');
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

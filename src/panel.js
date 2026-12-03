@@ -146,7 +146,9 @@ FH.panel = (function () {
     const list = el('div', { className: 'options', hidden: true });
     list.setAttribute('role', 'listbox');
     const shut = focus => { list.hidden = true; button.setAttribute('aria-expanded', 'false'); if (focus) button.focus(); };
-    for (const { name } of FH.FONTS) {
+    let heading = '';
+    for (const { name, group } of FH.FONTS) {
+      if (group !== heading) list.appendChild(el('div', { className: 'group-name', textContent: heading = group }));
       const option = el('button', { type: 'button', textContent: name, onclick: () => { shut(false); set('font', name, true); show(FH.editor.selected()); } });
       option.setAttribute('role', 'option');
       option.setAttribute('aria-selected', String(name === current.font));
@@ -165,7 +167,7 @@ FH.panel = (function () {
       const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
       if (!by) return;
       e.preventDefault();
-      const all = [...list.children];
+      const all = [...list.querySelectorAll('[role=option]')];
       all[(all.indexOf(document.activeElement) + by + all.length) % all.length].focus();
     };
     wrap.addEventListener('focusout', e => { if (!wrap.contains(e.relatedTarget)) shut(false); });
