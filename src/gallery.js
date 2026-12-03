@@ -12,12 +12,13 @@ FH.gallery = (function () {
   function mount(element, h) { root = element; handlers = h; }
 
   // Thumbnails are made when the gallery is shown, so saving stays instant.
-  async function thumbnail(a, img) {
+  async function thumbnail(a, img, kind) {
     if (!a.thumb || a.thumbAt !== a.updated) {
-      a.thumb = await FH.thumbnail(a, getAsset);
+      // A set is pictured by its first cover.
+      a.thumb = await FH.thumbnail(a.items ? FH.sets.artworkFor(a, a.items[0]) : a, getAsset);
       a.thumbAt = a.updated;
-      const stored = await FH.store.get('artworks', a.id);
-      if (stored && stored.updated === a.updated) await FH.store.put('artworks', { ...stored, thumb: a.thumb, thumbAt: a.thumbAt });
+      const stored = await FH.store.get(kind, a.id);
+      if (stored && stored.updated === a.updated) await FH.store.put(kind, { ...stored, thumb: a.thumb, thumbAt: a.thumbAt });
     }
     const url = URL.createObjectURL(a.thumb);
     urls.push(url);
@@ -25,7 +26,8 @@ FH.gallery = (function () {
   }
 
   function card(a) {
-    const img = el('img', { alt: a.name, onclick: () => handlers.onOpen(a) });
+    const kind = a.items ? 'sets' : 'artworks';
+    const img = el('img', { alt: a.name, onclick: () => (a.items ? handlers.onOpenSet(a) : handlers.onOpen(a)) });
     const act = (label, icon, fn) => {
       const button = el('button', { textContent: label, onclick: async () => {
         try { await fn(); } catch (e) { FH.ui.alert("Couldn't save: " + FH.store.reason(e)); }
@@ -38,26 +40,26 @@ FH.gallery = (function () {
     const node = el('div', { className: 'card' }, tick,
       el('div', { className: 'shot' }, img),
       el('div', { className: 'name', textContent: a.name }),
-      el('div', { className: 'type', textContent: `${typeName(a.type)} · ${a.width}×${a.height}` }),
+      el('div', { className: 'type', textContent: a.items ? `Set · ${a.items.length} cover${a.items.length > 1 ? 's' : ''}` : `${typeName(a.type)} · ${a.width}×${a.height}` }),
       el('div', { className: 'actions' },
         act('Rename', 'pencil', async () => {
           const name = (await FH.ui.prompt('New name', a.name) || '').trim();
           if (!name) return;
-          await FH.store.put('artworks', { ...await FH.store.get('artworks', a.id), name: name.slice(0, 60) });
+          await FH.store.put(kind, { ...await FH.store.get(kind, a.id), name: name.slice(0, 60) });
           await refresh();
         }),
         act('Duplicate', 'copy', async () => {
-          const source = await FH.store.get('artworks', a.id);
-          await FH.store.put('artworks', { ...source, id: FH.newId(), name: `${source.name} copy`.slice(0, 60), updated: Date.now(), thumbAt: undefined, thumb: null });
+          const source = await FH.store.get(kind, a.id);
+          await FH.store.put(kind, { ...source, id: FH.newId(), name: `${source.name} copy`.slice(0, 60), updated: Date.now(), thumbAt: undefined, thumb: null });
           await refresh();
         }),
         act('Delete', 'trash', async () => {
           if (!await FH.ui.confirm(`Delete "${a.name}"? This can't be undone.`, { ok: 'Delete', danger: true })) return;
-          await FH.store.del('artworks', a.id);
+          await FH.store.del(kind, a.id);
           await refresh();
         })));
     node.dataset.id = a.id;
-    thumbnail(a, img).catch(e => console.error(e));
+    thumbnail(a, img, kind).catch(e => console.error(e));
     return node;
   }
 
@@ -96,7 +98,7 @@ FH.gallery = (function () {
   }
 
   async function refresh() {
-    const items = (await FH.store.all('artworks')).sort((a, b) => b.updated - a.updated);
+    const items = [...await FH.store.all('artworks'), ...await FH.store.all('sets')].sort((a, b) => b.updated - a.updated);
     urls.forEach(URL.revokeObjectURL); urls = [];
     root.innerHTML = '';
     for (const id of chosen) if (!items.some(a => a.id === id)) chosen.delete(id);

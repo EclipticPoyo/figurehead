@@ -16,6 +16,7 @@
 <script src="../src/colour.js"></script>
 <script src="../src/editor.js"></script>
 <script src="../src/panel.js"></script>
+<script src="../src/setedit.js"></script>
 <script src="../src/store.js"></script>
 <script src="../src/templates.js"></script>
 <script src="../src/gallery.js"></script>
@@ -2073,6 +2074,100 @@ test('autosave_can_save_a_set', async () => {
   const saver = FH.store.autosave(() => set, () => {}, () => 'sets');
   saver.touch(); await saver.flush();
   assert(await FH.store.get('sets', set.id), 'not saved as a set');
+});
+
+// ---- editing a set ----
+let stripHost;
+async function openSet(titles = ['Anime', 'Music']) {
+  await freshSets();
+  await openEditor();
+  if (!stripHost) { stripHost = document.body.appendChild(document.createElement('div')); FH.setedit.mount(stripHost); }
+  const set = classicSet(titles);
+  await FH.setedit.open(set, noAsset);
+  return set;
+}
+const shownTitle = set => layerById(set.titleId).text;
+
+test('set_edit_applies_style_to_all', async () => {
+  const set = await openSet();
+  E().update(set.titleId, { fill: { c1: '#ff0000' } });
+  await FH.setedit.show(set.items[1].id);
+  assertEqual([shownTitle(set), layerById(set.titleId).fill.c1], ['MUSIC', '#ff0000']);
+});
+
+test('set_undo_across_covers', async () => {
+  const set = await openSet();
+  const [a, b] = set.items.map(i => i.id);
+  E().update(set.titleId, { text: 'CARTOONS' });
+  await FH.setedit.show(b);
+  E().undo(); await E().ready();
+  assertEqual([set.items.map(i => i.title), FH.setedit.shown(), shownTitle(set)], [['Anime', 'Music'], a, 'ANIME']);
+  E().redo(); await E().ready();
+  assertEqual(set.items.map(i => i.title), ['CARTOONS', 'Music']);
+});
+
+test('set_switching_adds_no_undo_step', async () => {
+  const set = await openSet();
+  await FH.setedit.show(set.items[1].id);
+  await FH.setedit.show(set.items[0].id);
+  assertEqual([E().canUndo(), set.items.map(i => i.title)], [false, ['Anime', 'Music']]);
+});
+
+test('set_add_remove_rename_move', async () => {
+  const set = await openSet();
+  await FH.setedit.add('Docs');
+  assertEqual([set.items.length, shownTitle(set)], [3, 'DOCS']);
+  const docs = set.items[2].id;
+  await FH.setedit.rename(docs, 'Shorts');
+  assertEqual([set.items[2].title, shownTitle(set)], ['Shorts', 'SHORTS']);
+  await FH.setedit.move(docs, 0);
+  assertEqual(set.items.map(i => i.title), ['Shorts', 'Anime', 'Music']);
+  await FH.setedit.remove(docs);
+  assertEqual([set.items.map(i => i.title), shownTitle(set)], [['Anime', 'Music'], 'ANIME']);
+  E().undo(); await E().ready();
+  assertEqual(set.items.map(i => i.title), ['Shorts', 'Anime', 'Music']);
+  await FH.setedit.remove(set.items[0].id); await FH.setedit.remove(set.items[0].id);
+  await FH.setedit.remove(set.items[0].id);
+  assertEqual(set.items.length, 1);
+});
+
+test('set_detach_makes_artwork', async () => {
+  const set = await openSet(['Documentaries and Specials from everywhere', 'Music']);
+  const size = layerById(set.titleId).size;
+  const art1 = await FH.setedit.detach(set.items[0].id);
+  const title = art1.scene.layers.find(l => l.id !== undefined && l.name === 'Title');
+  assert(title.size < size && title.fit === undefined, 'shrunk size not kept: ' + title.size);
+  assertEqual([set.items.map(i => i.title), (await FH.store.get('artworks', art1.id)).name], [['Music'], 'Documentaries and Specials from everywhere']);
+});
+
+test('set_deleting_title_asks_first', async () => {
+  const set = await openSet();
+  E().remove(set.titleId);
+  await until(() => document.querySelector('.dialog'), 'dialog');
+  assert(layerById(set.titleId), 'removed before the answer');
+  document.querySelector('.dialog .primary').click();
+  await until(() => !layerById(set.titleId), 'removed');
+  assertEqual(set.items[0].title, 'Anime');
+  E().undo(); await E().ready();
+  assertEqual(shownTitle(set), 'ANIME');
+});
+
+test('set_dropped_picture_goes_to_shown_cover', async () => {
+  E_onAssetOnce();
+  const set = await openSet();
+  await E().paste(clip({ file: await imageFile(40, 40) }));
+  const first = set.items[0].assetId;
+  await E().paste(clip({ file: await imageFile(30, 30) }));
+  assert(first && set.items[0].assetId !== first, 'second picture did not replace the first');
+  assertEqual([set.items[1].assetId, E().scene().layers.filter(l => l.type === 'image').length], [null, 1]);
+});
+
+test('set_card_in_gallery', async () => {
+  await freshSets();
+  await FH.store.put('sets', classicSet(['Anime', 'Music']));
+  await openGallery();
+  const card = galleryHost.querySelector('.card');
+  assert(card.textContent.includes('Libraries') && card.textContent.includes('Set · 2 covers'), card.textContent);
 });
 
 // ---- runner ----

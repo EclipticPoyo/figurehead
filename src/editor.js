@@ -29,6 +29,9 @@ FH.addShape = function (kind) {
 FH.editor = (function () {
   const SNAP_PX = 8, HISTORY = 100, PADDING = 48; // room round the artwork to start a box in
   let els = null, canvas = null, artwork = null, getAsset = null;
+  // What undo remembers. A set brings its own, which covers its whole list of covers.
+  const own = { take: () => JSON.stringify(artwork.scene), put: s => { artwork.scene = JSON.parse(s); } };
+  let doc = own, views = 0; // views counts what has been shown, so a slow picture never lands elsewhere
   let picks = [], menu = null; // picks = ids of the selected layers
   let undoStack = [], redoStack = [], pending = null; // pending = scene as it was before an uncommitted change
   let rendering = Promise.resolve(), queued = false, guides = { x: [], y: [] };
@@ -54,7 +57,7 @@ FH.editor = (function () {
   }
 
   // ---- history ----
-  const snapshot = () => JSON.stringify(artwork.scene);
+  const snapshot = () => doc.take();
   function commit() {
     if (pending !== null && pending !== snapshot()) {
       undoStack.push(pending);
@@ -81,9 +84,34 @@ FH.editor = (function () {
     commit();
     if (!from.length) return;
     to.push(snapshot());
-    artwork.scene = JSON.parse(from.pop());
+    doc.put(from.pop());
     prune();
     draw(); list(); announce(); emit(changeFns); emit(historyFns);
+  }
+
+  // The artwork's scene was swapped from outside: show it, keeping the undo history and the view.
+  function reload() {
+    views++;
+    FH.upgradeScene(artwork.scene);
+    panId = null; panStart = null; guides = noGuides();
+    prune();
+    canvas.discardActiveObject();
+    list(); announce(); emit(historyFns);
+    return draw();
+  }
+  // One undo step for a change made outside the scene, such as to a set's list of covers.
+  function transact(mutate) {
+    commit();
+    pending = snapshot();
+    mutate();
+    commit();
+    const done = reload();
+    emit(changeFns);
+    return done;
+  }
+  function endTyping() {
+    const active = canvas.getActiveObject();
+    if (active && active.isEditing) active.exitEditing();
   }
 
   // ---- drawing ----
@@ -314,7 +342,10 @@ FH.editor = (function () {
   }
   function removeMany(ids) {
     if (!ids.some(find)) return;
-    change(() => { artwork.scene.layers = layers().filter(l => !ids.includes(l.id)); });
+    const go = () => change(() => { artwork.scene.layers = layers().filter(l => !ids.includes(l.id)); });
+    if (!doc.mayRemove || (!ids.includes(doc.pictureId) && !ids.some(id => find(id) && find(id).fit))) return go();
+    const at = views;
+    doc.mayRemove(ids).then(yes => { if (yes && artwork && views === at) go(); });
   }
   const remove = id => removeMany([id]);
   function reorder(id, toIndex) {
@@ -367,10 +398,10 @@ FH.editor = (function () {
     try {
       await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Could not read that image.')); img.src = url; });
     } finally { URL.revokeObjectURL(url); }
-    const target = artwork;
+    const target = views;
     const asset = { id: FH.newId(), blob: file };
     for (const fn of assetFns) await fn(asset);
-    if (artwork !== target) return; // another artwork was opened while the picture loaded
+    if (!artwork || views !== target) return; // something else was opened while the picture loaded
     const picture = { assetId: asset.id, name: file.name || 'Image', zoom: 1, px: 0.5, py: 0.5 };
     // With no slot named, the first empty one takes the picture.
     const slot = slotId ? find(slotId) : layers().find(FH.isSlot);
@@ -396,9 +427,12 @@ FH.editor = (function () {
     return Math.abs(p.x) <= l.w / 2 && Math.abs(p.y) <= l.h / 2;
   });
 
+  // A set's covers each have one picture, so a new one replaces it.
+  const coverPicture = () => (doc.pictureId && find(doc.pictureId) ? doc.pictureId : null);
+
   async function dropFiles(files, point) {
     const hit = point && slotAt(point);
-    let slotId = hit ? hit.id : null;
+    let slotId = hit ? hit.id : coverPicture();
     for (const file of files) {
       try { await addImage(file, slotId); } catch (e) { emit(messageFns, e.message); }
       slotId = null;
@@ -459,7 +493,7 @@ FH.editor = (function () {
     const file = data && !marked && [...data.files].find(f => f.type.startsWith('image/'));
     if (file) {
       const chosen = only();
-      await addImage(file, chosen && chosen.type === 'image' && !chosen.locked ? chosen.id : null);
+      await addImage(file, chosen && chosen.type === 'image' && !chosen.locked ? chosen.id : layers().find(FH.isSlot)?.id || coverPicture());
     } else if (!data || marked) pasteLayers();
   }
   // Typing, and dialogs, keep the browser's own copy and paste.
@@ -621,7 +655,7 @@ FH.editor = (function () {
 
   // Runs before Fabric sees the press, and keeps it from Fabric when it starts a box or a shift-click.
   function pressed(e) {
-    if (!artwork || e.target.closest('.zoombar')) return;
+    if (!artwork || e.target.closest('.zoombar, .strip')) return;
     if (e.pointerType === 'touch') {
       if (e.isPrimary) fingers.clear(); // none can be left over when a first finger lands
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -863,11 +897,10 @@ FH.editor = (function () {
     });
   }
 
-  function open(next, assets) {
+  function open(next, assets, history = own) {
     hideMenu();
-    const active = canvas.getActiveObject();
-    if (active && active.isEditing) active.exitEditing();
-    artwork = next; getAsset = assets;
+    endTyping();
+    artwork = next; getAsset = assets; doc = history; views++;
     FH.upgradeScene(artwork.scene);
     picks = []; panId = null; panStart = null; undoStack = []; redoStack = []; pending = null; guides = noGuides();
     canvas.discardActiveObject();
@@ -891,12 +924,12 @@ FH.editor = (function () {
   return {
     mount, open, fit, zoomTo, copy, paste, align, addImage, slotAt, pan, panning: () => panId, select, selectMany, add, update, remove, removeMany, reorder, duplicate, duplicateMany, startTyping, commit,
     selection: () => [...picks],
+    reload, transact, endTyping,
     close: () => {
-      const active = canvas.getActiveObject();
-      if (active && active.isEditing) active.exitEditing();
+      endTyping();
       commit(); hideMenu(); panId = null; picks = [];
       canvas.discardActiveObject();
-      artwork = null;
+      artwork = null; doc = own; views++;
     },
     artwork: () => artwork,
     scene: () => artwork.scene,

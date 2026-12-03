@@ -70,6 +70,18 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:252px minmax(0,1fr) 
 .zoombar{position:absolute;right:6px;bottom:6px;display:flex;gap:2px;padding:3px;background:var(--side);border:1px solid var(--line);border-radius:20px}
 .zoombar button{min-width:30px;padding:2px 8px;font-size:12px;border:0;background:none;border-radius:14px}
 .zoombar button:nth-child(2){min-width:52px}
+.strip{flex:none;min-width:0;padding:6px 4px 0}
+#stage{touch-action:none}
+#stageWrap:has(#strip:not([hidden])){touch-action:pan-x}
+.strip p{margin:0 0 6px;color:var(--muted);font-size:12px}
+.strip .covers{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;touch-action:pan-x}
+.strip .covers>button{flex:none}
+.strip .cover{flex-direction:column;gap:3px;width:104px;padding:4px;font-size:12px}
+.strip .cover.on{border-color:var(--accent);background:var(--accent-soft)}
+.strip .cover img{width:94px;height:56px;object-fit:contain}
+.strip .cover span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.strip .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.strip .acts button{padding:4px 10px;font-size:12px}
 #stageWrap{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hint .touch{display:none}
 @media(pointer:coarse){.zoombar button{min-width:44px;min-height:40px;font-size:14px}.hint .touch{display:inline}.hint .mouse{display:none}}

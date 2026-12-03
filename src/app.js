@@ -3,6 +3,8 @@
 
 (function () {
   const $ = id => document.getElementById(id);
+  // What is being edited and saved: a set, or a single artwork.
+  const current = () => { if (FH.setedit.set()) { FH.setedit.sync(); return FH.setedit.set(); } return FH.editor.artwork(); };
   const VIEWS = { gallery: 'galleryView', branding: 'brandingView', new: 'newView', editor: 'editorView' };
   const memory = new Map(); // pictures of this session, so they still show if saving fails
 
@@ -20,11 +22,12 @@
   $('mode').onclick = () => FH.theme.toggle();
   FH.editor.mount({ stage: $('stage'), area: $('stageWrap'), layers: $('layers') });
   FH.panel.mount($('right'));
+  FH.setedit.mount($('strip'));
 
-  const saver = FH.store.autosave(() => FH.editor.artwork(), status => {
+  const saver = FH.store.autosave(current, status => {
     $('status').textContent = status;
     $('status').classList.toggle('bad', status.startsWith("Couldn't"));
-  });
+  }, doc => (doc.items ? 'sets' : 'artworks'));
   const presence = FH.store.presence(() => { $('warning').hidden = false; });
 
   function view(name) {
@@ -42,6 +45,7 @@
     if (saver.pending() && !await FH.ui.confirm("This artwork couldn't be saved. Leave anyway and lose the latest changes?", { ok: 'Leave', danger: true })) return false;
     saver.drop();
     FH.editor.close();
+    FH.setedit.close();
     presence.set(null);
   }
 
@@ -55,6 +59,17 @@
     if (await leaveEditor() === false) return;
     view('new');
     FH.gallery.showNew($('newView'), async artwork => { await openArtwork(artwork); saver.touch(); await saver.flush(); });
+  }
+
+  async function openSet(set) {
+    if (await leaveEditor() === false) return;
+    const fresh = await FH.store.get('sets', set.id).catch(() => null) || set;
+    view('editor');
+    $('artName').value = fresh.name;
+    $('status').textContent = '';
+    $('warning').hidden = true;
+    await FH.setedit.open(fresh, getAsset);
+    presence.set(fresh.id);
   }
 
   async function showBranding() {
@@ -73,7 +88,7 @@
     presence.set(fresh.id);
   }
 
-  FH.gallery.mount($('galleryView'), { onOpen: openArtwork, onNew: showNew });
+  FH.gallery.mount($('galleryView'), { onOpen: openArtwork, onOpenSet: openSet, onNew: showNew });
   FH.branding.mount($('brandingView'));
   $('tabBranding').onclick = showBranding;
   $('tabGallery').onclick = showGallery;
@@ -88,7 +103,7 @@
   FH.editor.onMessage(toast);
 
   $('saveTemplate').onclick = async () => {
-    const a = FH.editor.artwork();
+    const a = current();
     try {
       const name = (await FH.ui.prompt('Save as a new template named', await FH.templates.freeName(a.name)) || '').trim();
       if (!name) return;
@@ -101,7 +116,7 @@
 
   $('undo').onclick = () => FH.editor.undo();
   $('redo').onclick = () => FH.editor.redo();
-  $('artName').oninput = e => { FH.editor.artwork().name = e.target.value; saver.touch(); };
+  $('artName').oninput = e => { current().name = e.target.value; saver.touch(); };
   $('addText').onclick = () => {
     const a = FH.editor.artwork();
     const layer = FH.newLayer('text', { x: a.width / 2, y: a.height / 2, size: Math.round(Math.min(a.width / 8, a.height * 0.5)) });
@@ -140,7 +155,7 @@
   showGallery().then(async () => {
     if (!await presence.othersExist()) await FH.store.pruneAssets();
   }).catch(e => console.error(e));
-  FH.app = { openArtwork, showGallery, showNew };
+  FH.app = { openArtwork, openSet, showGallery, showNew };
   // Lets the test page, which can't look inside a file:// frame, check that start-up finished.
   addEventListener('message', e => { if (e.data && e.data.figurehead === 'status?') e.source.postMessage({ figurehead: 'status', ready: true }, '*'); });
 })();
