@@ -6,7 +6,7 @@ A tool to design artwork for your media server.
 
 Make library covers, posters and banners from your own pictures and words, and a server branding set from one logo. Everything runs in your browser, and your images stay on your computer unless you send a cover to your own Jellyfin server.
 
-![Four example library covers: Movies, Series, Anime and Music](examples/covers-grid.jpg)
+![Four example library covers: Movies, Series, Anime and Music](examples/readme-banner.png)
 
 ## Make something
 
@@ -54,8 +54,6 @@ The title words, the picture and its zoom and position belong to the cover you a
 The strip also adds, renames, reorders and removes covers. **Detach** turns one into a separate artwork. **Export set** downloads a zip with one file per cover.
 
 ## Send to Jellyfin
-
-![Matching four covers to server libraries](examples/screenshots/send.png)
 
 Covers that are 16:9 (the Cover and Thumbnail sizes) can go straight to your libraries.
 
