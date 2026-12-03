@@ -14,6 +14,14 @@ FH.templates = (function () {
   }
   const full = (w, h) => image({ x: w / 2, y: h / 2, w, h });
   const bottomFade = (w, h, share, opacity = 0.85) => fade({ x: w / 2, y: h - h * share / 2, w, h: h * share, opacity });
+  const sideFade = (w, h, reach, opacity) => fade({ x: reach / 2, y: h / 2, w: reach, h, opacity, from: 'left' });
+  const picture = (left, top, w, h, o) => image({ x: left + w / 2, y: top + h / 2, w, h, ...o });
+  const box = (left, top, w, h, colour, o) => FH.newLayer('shape', { name: 'Rectangle', x: left + w / 2, y: top + h / 2, w, h, fill: { c1: colour }, ...o });
+  const circle = (x, y, size, colour) => FH.newLayer('shape', { name: 'Circle', shape: 'ellipse', x, y, w: size, h: size, fill: { c1: colour } });
+  // Text placed by its baseline: Fabric centres a line of text this far above it.
+  const line = (baseline, o) => text({ y: Math.round(baseline - o.size * 0.314), ...o });
+  const title = (baseline, o) => line(baseline, { name: 'Title', text: 'MOVIES', font: 'Anton', size: 190, spacing: 4, align: 'left', x: 70, ...o });
+  const browse = (baseline, o) => line(baseline, { name: 'Browse', text: 'BROWSE', font: 'Inter', size: 32, spacing: 9, align: 'left', x: 74, fill: { c1: '#f2f2f2' }, shadow: soft, ...o });
 
   const builtin = [
     // Style A, as drawn by the demo: title baseline 70 from the bottom, 70 from the left, "BROWSE" above it.
@@ -23,16 +31,66 @@ FH.templates = (function () {
       text({ name: 'Browse', text: 'BROWSE', font: 'Inter', size: 32, spacing: 9, align: 'left', x: 74, y: 809, fill: { c1: '#f2f2f2' }, shadow: soft }),
       text({ name: 'Title', text: 'MOVIES', font: 'Anton', size: 190, spacing: 4, align: 'left', x: 70, y: 950 }),
     ]),
+    make('cover', 'accent-bar', 'Accent bar', [
+      full(1920, 1080),
+      bottomFade(1920, 1080, 0.65),
+      box(70, 788, 12, 222, '#ffb454'),
+      browse(820, { x: 120, fill: { c1: '#ffb454' } }),
+      title(1010, { x: 116, size: 180 }),
+    ]),
     make('cover', 'centred', 'Centred', [
       full(1920, 1080),
-      fade({ x: 960, y: 540, w: 1920, h: 1080, opacity: 0.6 }),
-      text({ name: 'Title', text: 'SERIES', font: 'Bebas Neue', size: 300, spacing: 14, x: 960, y: 560, shadow: { on: true, blur: 30, dx: 0, dy: 8, color: '#000000' } }),
+      bottomFade(1920, 1080, 0.65),
+      browse(815, { align: 'center', x: 960, spacing: 14 }),
+      title(1010, { align: 'center', x: 960, spacing: 8 }),
     ]),
-    make('cover', 'neon', 'Neon', [
+    make('cover', 'side-fade', 'Side fade', [
       full(1920, 1080),
-      bottomFade(1920, 1080, 0.7, 0.9),
-      text({ name: 'Title', text: 'ANIME', font: 'Russo One', size: 210, spacing: 6, x: 960, y: 880, glow: { blur: 40, color: '#ff3df0' } }),
+      sideFade(1920, 1080, 1400, 0.88),
+      browse(430, { x: 104 }),
+      title(640, { x: 100, size: 200 }),
+      box(104, 690, 140, 8, '#ffffff'),
     ]),
+    make('cover', 'colour-fade', 'Colour fade', [
+      full(1920, 1080),
+      fade({ x: 960, y: 690, w: 1920, h: 780, color: '#2a0f5c', opacity: 0.95 }),
+      browse(820, { fill: { c1: '#d9c8ff' } }),
+      title(1010),
+    ]),
+    make('cover', 'giant', 'Giant type', [
+      full(1920, 1080),
+      box(0, 0, 1920, 1080, '#000000', { opacity: 0.35 }),
+      title(840, { align: 'center', x: 960, size: 600, spacing: 8, fill: { c1: '#f2f2f2' } }),
+    ]),
+    make('cover', 'porthole', 'Porthole', [
+      circle(1360, 540, 968, '#ff6b4a'),
+      circle(1360, 540, 952, '#101014'),
+      picture(920, 100, 880, 880, { crop: 'ellipse' }),
+      title(600, { text: 'Movies', x: 120, font: 'Poppins', size: 170, spacing: 0 }),
+      browse(680, { x: 128, size: 34, spacing: 12, fill: { c1: '#ff6b4a' }, shadow: { on: false } }),
+    ], '#101014'),
+    make('cover', 'spine', 'Spine', [
+      full(1920, 1080),
+      box(-300, 0, 920, 1080, '#0e7c7b', { slant: 10.5, opacity: 0.94 }),
+      box(440, 0, 260, 1080, '#ffffff', { slant: 10.5 }),
+      text({ name: 'Title', text: 'MOVIES', font: 'Oswald', size: 210, spacing: 10, angle: -90, x: 234, y: 660 }),
+    ]),
+    make('cover', 'quiet-centre', 'Quiet centre', [
+      full(1920, 1080),
+      box(0, 0, 1920, 1080, '#000000', { opacity: 0.3 }),
+      title(580, { align: 'center', x: 960, font: 'Inter', size: 110, spacing: 42 }),
+    ]),
+    make('cover', 'small-corner', 'Small corner', [
+      full(1920, 1080),
+      bottomFade(1920, 1080, 0.48, 0.75),
+      box(100, 872, 90, 8, '#ffffff'),
+      title(980, { text: 'Movies', x: 96, font: 'Inter', size: 84, spacing: 0 }),
+    ]),
+    make('cover', 'clean-split', 'Clean split', [
+      picture(720, 0, 1200, 1080),
+      title(570, { text: 'Movies', x: 100, font: 'Inter', size: 100, spacing: 0 }),
+      box(104, 610, 70, 7, '#e0a36b'),
+    ], '#16181d'),
     make('poster', 'classic', 'Classic', [
       full(1000, 1500),
       bottomFade(1000, 1500, 0.5, 0.92),

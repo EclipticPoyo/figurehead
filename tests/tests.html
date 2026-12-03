@@ -600,13 +600,17 @@ test('panel_matches_layer_type', async () => {
 });
 
 // ---- templates ----
-test('three_builtins_per_type', async () => {
+test('builtins_are_the_picked_set', async () => {
   for (const type of ['cover', 'poster', 'banner']) {
     const own = FH.templates.builtin.filter(t => t.type === type);
-    assertEqual(own.length, 3);
     own.forEach(t => assert(FH.validScene(t.scene) && t.builtin && t.width === FH.TYPES[type].w && t.height === FH.TYPES[type].h, t.name));
   }
   assertEqual(FH.templates.builtin[0].name, 'Style A');
+  const names = type => FH.templates.builtin.filter(t => t.type === type).map(t => t.name);
+  assertEqual(names('cover'), ['Style A', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
+  assert(FH.templates.builtin.find(t => t.name === 'Porthole').scene.layers.some(l => l.crop === 'ellipse'), 'porthole is not round');
+  FH.templates.builtin.flatMap(t => t.scene.layers).filter(l => l.type === 'text')
+    .forEach(l => assert(l.size >= 12 && l.size <= 600 && l.spacing >= -10 && l.spacing <= 60, l.text + ' outside the sliders'));
 });
 
 test('builtins_have_no_assets', async () => {
@@ -847,7 +851,7 @@ test('new_screen_shows_one_type_at_a_time', async () => {
   await openNew();
   assertEqual(newHost.querySelectorAll('.types button').length, 4);
   assertEqual(typeButton('cover').getAttribute('aria-pressed'), 'true');
-  assertEqual(startNames(), ['Blank', 'Style A', 'Centred', 'Neon']);
+  assertEqual(startNames(), ['Blank', 'Style A', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
   typeButton('poster').click();
   await until(() => startNames()[1] === 'Classic', 'poster templates');
   assertEqual(startNames(), ['Blank', 'Classic', 'Framed', 'Headline']);
@@ -1608,13 +1612,13 @@ test('editing_and_saving_leaves_the_default_untouched', async () => {
   const mine = FH.templates.fromArtwork(E().artwork(), await FH.templates.freeName('Style A'));
   await FH.templates.save(mine);
   assertEqual(JSON.stringify(original), before);
-  assertEqual((await FH.templates.list('cover')).map(t => t.name), ['Style A', 'Centred', 'Neon', 'Style A 2']);
+  assertEqual((await FH.templates.list('cover')).map(t => t.name), ['Style A', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split', 'Style A 2']);
 });
 
 test('a_saved_template_never_takes_an_existing_name', async () => {
   await freshStore();
   const save = async name => { const t = FH.templates.fromArtwork(art([]), await FH.templates.freeName(name)); await FH.templates.save(t); return t.name; };
-  assertEqual([await save('Mine'), await save('mine'), await save('Mine'), await save('NEON')], ['Mine', 'mine 2', 'Mine 3', 'NEON 2']);
+  assertEqual([await save('Mine'), await save('mine'), await save('Mine'), await save('SPINE')], ['Mine', 'mine 2', 'Mine 3', 'SPINE 2']);
 });
 
 // ---- runner ----
