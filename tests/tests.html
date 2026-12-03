@@ -22,6 +22,7 @@
 <script src="../src/templates.js"></script>
 <script src="../src/gallery.js"></script>
 <script src="../src/branding.js"></script>
+<script src="../src/jellyfin.js"></script>
 <script>
 'use strict';
 const tests = [];
@@ -2267,6 +2268,109 @@ test('make_set_drag_by_the_card_swaps', async () => {
   await until(() => made, 'created');
   assertEqual([made.set.items[0].assetId, made.set.items[1].assetId], [made.assets[1].id, made.assets[0].id]);
   assertEqual(document.querySelectorAll('.dragGhost').length, 0);
+});
+
+// ---- Jellyfin server calls ----
+const JF = 'https://media.example.com';
+// A stand-in server: `routes` maps "METHOD /path" to a status, a [status, json] pair, or a function.
+function fakeServer(routes = {}) {
+  const calls = [];
+  const fetch = async (url, o = {}) => {
+    const method = o.method || 'GET', path = url.slice(JF.length).split('?')[0];
+    calls.push({ url, ...o, method });
+    let r = routes[`${method} ${path}`] ?? 204;
+    if (typeof r === 'function') r = r();
+    const [status, json] = Array.isArray(r) ? r : [r];
+    return new Response(status === 204 ? null : JSON.stringify(json ?? 'SERVER-BODY'), { status });
+  };
+  return { fetch, calls };
+}
+const signedInRoutes = {
+  'POST /QuickConnect/Initiate': [200, { Code: '123456', Secret: 'S3CR3T' }],
+  'GET /QuickConnect/Connect': [200, { Authenticated: true }],
+  'POST /Users/AuthenticateWithQuickConnect': [200, { AccessToken: 'T0K', User: { Policy: { IsAdministrator: true } } }],
+  'GET /Library/VirtualFolders': [200, [{ Name: 'Movies', ItemId: 'abc' }]],
+};
+async function failure(promise) {
+  try { await promise; } catch (e) { return e.message; }
+  throw new Error('did not fail');
+}
+async function signedIn(routes = {}) {
+  const server = fakeServer({ ...signedInRoutes, ...routes });
+  const client = FH.jellyfin.client(JF, server.fetch);
+  await client.signIn('S3CR3T');
+  return { client, ...server };
+}
+
+test('jf_address', async () => {
+  const a = FH.jellyfin.address;
+  assertEqual(a(' media.example.com/ '), JF);
+  assertEqual(a(JF + '/web/#/home.html'), JF);
+  assertEqual(a('https://example.com:8920/jellyfin/web/index.html'), 'https://example.com:8920/jellyfin');
+  for (const bad of ['', 'http://media.example.com', 'ftp://x', 'https://user:pw@x.com', 'not an address']) assertEqual(a(bad), null);
+});
+
+test('jf_remembers_only_the_address', async () => {
+  localStorage.removeItem('figurehead-jellyfin-server');
+  assertEqual(FH.jellyfin.saved(), '');
+  FH.jellyfin.remember(JF);
+  assertEqual(FH.jellyfin.saved(), JF);
+  localStorage.removeItem('figurehead-jellyfin-server');
+});
+
+test('jf_requests_are_private', async () => {
+  const { fetch, calls } = fakeServer(signedInRoutes);
+  const c = FH.jellyfin.client(JF, fetch);
+  assertEqual(await c.start(), { code: '123456', secret: 'S3CR3T' });
+  assertEqual(await c.approved('S3CR3T'), true);
+  assertEqual(c.signedIn(), false);
+  assertEqual(await c.signIn('S3CR3T'), { admin: true });
+  assertEqual(c.signedIn(), true);
+  assertEqual(await c.libraries(), [{ id: 'abc', name: 'Movies' }]);
+  await c.upload('abc', new Blob(['png-bytes'], { type: 'image/png' }));
+  assert(calls.every(x => x.cache === 'no-store' && x.credentials === 'omit' && x.referrerPolicy === 'no-referrer'), 'a request could be cached or leak');
+  assert(calls.every(x => x.url.startsWith(JF + '/') && !x.url.includes('T0K')), 'token in an address');
+  const last = calls.at(-1);
+  assertEqual([last.method, last.url], ['POST', JF + '/Items/abc/Images/Primary']);
+  assert(last.headers.Authorization.includes('Token="T0K"'), 'no token header');
+  assert(last.headers.Authorization.includes('Client="Figurehead", Device="Figurehead"'), 'device name');
+  assert(!calls[0].headers.Authorization.includes('Token='), 'token before sign-in');
+  assertEqual(last.body, btoa('png-bytes'));
+  assertEqual(last.headers['Content-Type'], 'image/png');
+  assert(![...Object.values({ ...localStorage }), ...Object.values({ ...sessionStorage })].some(v => v.includes('T0K') || v.includes('S3CR3T')), 'secret stored');
+  assert(!JSON.stringify(c).includes('T0K'), 'token readable from the client');
+});
+
+test('jf_sign_out', async () => {
+  const ok = await signedIn();
+  assertEqual(await ok.client.signOut(), true);
+  assertEqual(ok.client.signedIn(), false);
+  assertEqual(ok.calls.at(-1).keepalive, true);
+  const count = ok.calls.length;
+  assertEqual(await ok.client.signOut(), true);
+  assertEqual(ok.calls.length, count);
+  for (const answer of [500, () => { throw new TypeError('offline'); }]) {
+    const bad = await signedIn({ 'POST /Sessions/Logout': answer });
+    assertEqual(await bad.client.signOut(), false);
+    assertEqual(bad.client.signedIn(), true);
+  }
+  const dead = await signedIn({ 'POST /Sessions/Logout': 401 });
+  assertEqual(await dead.client.signOut(), true);
+  assertEqual(dead.client.signedIn(), false);
+});
+
+test('jf_errors', async () => {
+  const png = new Blob(['x'], { type: 'image/png' });
+  const ended = await signedIn({ 'POST /Items/abc/Images/Primary': 401 });
+  assertEqual(await failure(ended.client.upload('abc', png)), 'Jellyfin ended the sign-in. Close this and try again.');
+  const off = FH.jellyfin.client(JF, fakeServer({ 'POST /QuickConnect/Initiate': 401 }).fetch);
+  assertEqual(await failure(off.start()), 'Quick Connect is turned off on this server.');
+  const gone = FH.jellyfin.client(JF, async () => { throw new TypeError('Failed to fetch'); });
+  assertEqual(await failure(gone.start()), "Couldn't reach the server. Check the address, and that this device can reach it.");
+  const broken = await signedIn({ 'GET /Library/VirtualFolders': 500 });
+  assertEqual(await failure(broken.client.libraries()), 'The server answered with an error (500).');
+  const web = FH.jellyfin.client(JF, async () => new Response('<html>', { status: 200 }));
+  assertEqual(await failure(web.start()), "That address didn't answer like a Jellyfin server.");
 });
 
 // ---- runner ----
