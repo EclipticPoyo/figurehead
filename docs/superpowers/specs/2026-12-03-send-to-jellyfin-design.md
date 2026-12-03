@@ -23,7 +23,9 @@ Against the owner's server (Jellyfin 12.4.0 behind Caddy, `https://`), 2026-12-0
 - From the Pages site, Chrome asks for local network access, then the request succeeds.
 - A Quick Connect sign-in, approved by an admin, uploaded a library cover from a page opened as a file.
 
-Not yet confirmed: that sign-out kills the session, and an upload from the Pages site itself.
+- After sign-out, the old session got `401`.
+
+Not yet confirmed: an upload from the Pages site itself.
 
 The working calls are in `.superpowers/quickconnect-test.html` (gitignored): `QuickConnect/Initiate`, `QuickConnect/Connect`, `Users/AuthenticateWithQuickConnect`, `Library/VirtualFolders`, `POST Items/{id}/Images/Primary` (base64 body, image `Content-Type`), `Sessions/Logout`.
 
