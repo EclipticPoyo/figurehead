@@ -25,6 +25,23 @@ canvas.drag{cursor:grabbing}
 .controls input[type=range]{width:100%}
 .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .msg{color:#ff9d7a;font-size:13px;min-height:1.2em;margin-top:8px}
+h2{margin:40px 0 4px;font-weight:800;font-size:22px}
+.textctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px;color:#aaa;margin:0 0 20px}
+.textctl label{display:flex;gap:8px;align-items:center}
+.logobar{display:grid;grid-template-columns:1fr;gap:12px;margin:16px 0 24px}
+.logobar .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px;color:#aaa}
+.logodrop{border:1px dashed #3a3a46;border-radius:8px;padding:18px;text-align:center;color:#bbb;font-size:14px;cursor:pointer}
+.logodrop.over{outline:2px dashed #5b7cff;outline-offset:-6px}
+input[type=text]{font:600 13px Inter,sans-serif;color:#eee;background:#0f0f14;border:1px solid #3a3a46;border-radius:8px;padding:8px 10px;min-width:180px}
+input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;border-radius:6px;background:none;cursor:pointer}
+.bstage{border-radius:8px;display:grid;place-items:center;padding:12px;min-height:150px}
+.bstage.dark{background:repeating-conic-gradient(#101216 0 25%,#181a20 0 50%) 0 0/20px 20px}
+.bstage.light{background:repeating-conic-gradient(#f2f2f2 0 25%,#e3e3e3 0 50%) 0 0/20px 20px}
+.bstage canvas{width:auto;height:auto;max-width:100%;max-height:260px;cursor:default}
+.bstage.small canvas{width:128px;height:128px}
+.swatchrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#aaa}
+.badge{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#101014;background:#8ee0a0;border-radius:4px;padding:2px 6px}
+.badge.hide,button.hide{display:none}
 @media(max-width:800px){.grid{grid-template-columns:1fr}}
 </style></head><body>
 <header>
@@ -32,11 +49,34 @@ canvas.drag{cursor:grabbing}
   <p class="sub">Drop an image on each library, drag to position it, then export 1920×1080 PNGs.</p></div>
   <button class="primary" id="exportAll" disabled>Export all (.zip)</button>
 </header>
+<div class="textctl">
+  <strong>Cover text (all four covers)</strong>
+  <label>Size <input type="range" id="textSize" min="0.5" max="1.6" step="0.01" value="1"></label>
+  <label>Brightness <input type="range" id="textBright" min="0.3" max="1" step="0.01" value="1"></label>
+  <button id="textReset">Reset text</button>
+</div>
 <div class="grid" id="grid"></div>
+
+<section id="branding">
+  <h2>Server branding</h2>
+  <p class="sub">Give it one logo and a server name; it makes the four images Jellyfin's branding settings ask for.</p>
+  <div class="panel logobar">
+    <div class="logodrop" id="logoDrop">Drop your logo here or click to choose<br><small>Square, transparent, single-colour PNG of at least 1024×1024 (or an SVG), filling its canvas with only a small margin.</small></div>
+    <div class="row">
+      <label>Server name <input type="text" id="brandName" value="Helm" maxlength="40"></label>
+      <label>Logo colour <input type="color" id="brandColour" value="#ffffff"></label>
+      <button id="exportBranding" class="primary" disabled>Export branding (.zip)</button>
+    </div>
+    <div class="msg" id="logoMsg"></div>
+    <input type="file" accept="image/*" id="logoFile" hidden>
+  </div>
+  <div class="grid" id="brandGrid"></div>
+</section>
 
 <script>
 const W = 1920, H = 1080;
 const TITLES = ['Movies', 'Series', 'Anime', 'Music'];
+const TEXT = { size: 1, bright: 1 }; // shared cover text style (1 = Style A default)
 
 function spaced(ctx, text, x, y, spacing) {
   for (const ch of text) { ctx.fillText(ch, x, y); x += ctx.measureText(ch).width + spacing; }
@@ -60,16 +100,18 @@ function drawCover(ctx, w, h, s, title) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  ctx.fillStyle = '#fff';
+  // Text size/brightness are shared by all four covers so they stay matching; the text stays anchored bottom-left.
+  const t = k * TEXT.size, v = Math.round(255 * TEXT.bright);
+  ctx.fillStyle = `rgb(${v},${v},${v})`;
   ctx.textBaseline = 'alphabetic';
   const base = h - 70 * k;
-  ctx.font = `${190 * k}px Anton, Impact, sans-serif`;
+  ctx.font = `${190 * t}px Anton, Impact, sans-serif`;
   const label = title.toUpperCase();
   const asc = ctx.measureText(label).actualBoundingBoxAscent;
-  spaced(ctx, label, 70 * k, base, 4 * k);
+  spaced(ctx, label, 70 * k, base, 4 * t);
   ctx.globalAlpha = 0.7;
-  ctx.font = `300 ${30 * k}px Inter, sans-serif`;
-  spaced(ctx, 'BROWSE', 74 * k, base - asc - 26 * k, 9 * k);
+  ctx.font = `300 ${30 * t}px Inter, sans-serif`;
+  spaced(ctx, 'BROWSE', 74 * k, base - asc - 26 * t, 9 * t);
   ctx.globalAlpha = 1;
 }
 
@@ -339,5 +381,92 @@ exportAllBtn.onclick = async () => {
   }
   if (files.length) saveBlob(makeZip(files), 'Jellyfin-Covers.zip');
 };
-fontsReady().then(() => panels.forEach(p => p.redraw()));
+const textSize = document.getElementById('textSize'), textBright = document.getElementById('textBright');
+function applyText() {
+  TEXT.size = +textSize.value; TEXT.bright = +textBright.value;
+  panels.forEach(p => p.redraw());
+}
+textSize.oninput = textBright.oninput = applyText;
+document.getElementById('textReset').onclick = () => { textSize.value = 1; textBright.value = 1; applyText(); };
+
+// ---- Server branding section ----
+const brand = { img: null, name: 'Helm', colour: '#ffffff', over: { icon: null, favicon: null, bannerLight: null, bannerDark: null, tile: null } };
+const brandGrid = document.getElementById('brandGrid'), logoMsg = document.getElementById('logoMsg');
+const exportBrandingBtn = document.getElementById('exportBranding');
+const brandPanels = {};
+
+Object.keys(BRAND_OUT).forEach(kind => {
+  const o = BRAND_OUT[kind];
+  const el = document.createElement('div'); el.className = 'panel';
+  const bg = kind === 'bannerDark' ? 'light' : 'dark';
+  el.innerHTML = `
+    <strong>${o.label}</strong> <span class="sub">${o.w}×${o.h}</span>
+    <div class="bstage ${bg}${kind === 'favicon' ? ' small' : ''}"><canvas width="${o.w}" height="${o.h}"></canvas></div>
+    <div class="swatchrow"><span>Colour</span><input type="color" class="sw"><span class="badge hide">auto</span><button class="reset hide">reset to auto</button></div>
+    ${kind === 'favicon' ? `<div class="swatchrow"><span>Tile</span><input type="color" class="tile"><span class="badge tbadge hide">auto</span><button class="treset hide">reset to auto</button></div>` : ''}
+    <div class="actions"><button class="export primary" disabled>Export ${o.file}</button></div>
+    <div class="msg"></div>`;
+  brandGrid.appendChild(el);
+  const q = s => el.querySelector(s);
+  brandPanels[kind] = { cv: q('canvas'), sw: q('.sw'), badge: q('.badge'), reset: q('.reset'), tile: q('.tile'), tbadge: q('.tbadge'), treset: q('.treset'), btn: q('.export'), msg: q('.msg') };
+  const p = brandPanels[kind];
+  p.sw.oninput = () => { brand.over[kind] = p.sw.value; redrawBranding(); };
+  p.reset.onclick = () => { brand.over[kind] = null; redrawBranding(); };
+  if (p.tile) {
+    p.tile.oninput = () => { brand.over.tile = p.tile.value; redrawBranding(); };
+    p.treset.onclick = () => { brand.over.tile = null; redrawBranding(); };
+  }
+  p.btn.onclick = async () => saveBlob(await renderBrandBlob(kind, brand), o.file);
+});
+
+function redrawBranding() {
+  const res = resolveColours(brand);
+  for (const kind of Object.keys(BRAND_OUT)) {
+    const p = brandPanels[kind], r = res[kind], o = BRAND_OUT[kind];
+    drawBranding(p.cv.getContext('2d'), o.w, o.h, kind, brand, r);
+    p.sw.value = r.hex;
+    p.badge.classList.toggle('hide', !r.auto);
+    p.reset.classList.toggle('hide', !brand.over[kind]);
+    if (p.tile) {
+      p.tile.value = r.tile;
+      p.tbadge.classList.toggle('hide', !r.tileAuto);
+      p.treset.classList.toggle('hide', !brand.over.tile);
+    }
+    p.btn.disabled = !brand.img;
+  }
+  exportBrandingBtn.disabled = !brand.img;
+  const bad = [];
+  if (contrast(res.icon.hex, LIGHT_PAGE) < 3) bad.push('light');
+  if (contrast(res.icon.hex, DARK_PAGE) < 3) bad.push('dark');
+  brandPanels.icon.msg.textContent = brand.img && bad.length ? `This colour is hard to read on a ${bad.join(' and ')} page.` : '';
+}
+
+async function setLogo(f) {
+  logoMsg.textContent = '';
+  try {
+    const { img, warnings } = await loadLogoFile(f);
+    brand.img = img; logoMsg.textContent = warnings.join(' ');
+    document.getElementById('logoDrop').firstChild.textContent = `Logo loaded: ${f.name}. Drop another to replace it.`;
+    redrawBranding();
+  } catch (e) { logoMsg.textContent = e.message; }
+}
+const logoDrop = document.getElementById('logoDrop'), logoFile = document.getElementById('logoFile');
+logoDrop.onclick = () => logoFile.click();
+logoFile.onchange = () => { setLogo(logoFile.files[0]); logoFile.value = ''; };
+logoDrop.addEventListener('dragover', e => { e.preventDefault(); logoDrop.classList.add('over'); });
+logoDrop.addEventListener('dragleave', () => logoDrop.classList.remove('over'));
+logoDrop.addEventListener('drop', e => { e.preventDefault(); logoDrop.classList.remove('over'); setLogo(e.dataTransfer.files[0]); });
+document.getElementById('brandName').oninput = e => { brand.name = e.target.value; redrawBranding(); };
+document.getElementById('brandColour').oninput = e => { brand.colour = e.target.value; redrawBranding(); };
+exportBrandingBtn.onclick = async () => {
+  const files = [];
+  for (const kind of Object.keys(BRAND_OUT)) {
+    const b = await renderBrandBlob(kind, brand);
+    files.push({ name: BRAND_OUT[kind].file, data: new Uint8Array(await b.arrayBuffer()) });
+  }
+  saveBlob(makeZip(files), 'Jellyfin-Branding.zip');
+};
+
+redrawBranding();
+fontsReady().then(() => { panels.forEach(p => p.redraw()); redrawBranding(); });
 </script></body></html>
