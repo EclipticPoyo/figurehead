@@ -7,6 +7,8 @@ Make matching Jellyfin images from your own artwork, in your browser:
 
 **[Open the app](https://eclipticpoyo.github.io/jellyfin-branding-studio/)**
 
+![Four example library covers: Movies, Series, Anime and Music](examples/covers-grid.jpg)
+
 ## Library covers
 
 1. Drop an image on each library, drag to position it, and set zoom and fade.
@@ -40,4 +42,4 @@ Open `cover-maker.html` in a browser. No build or install. The Anton font loads 
 
 ## Licence
 
-[MIT](LICENSE). Anton and Inter are loaded from Google Fonts under their own open licences.
+[MIT](LICENSE). Anton and Inter are loaded from Google Fonts under their own open licences. The artwork in the example covers belongs to its respective owners and is not covered by the MIT licence.
