@@ -398,7 +398,7 @@ const brandPanels = {};
 Object.keys(BRAND_OUT).forEach(kind => {
   const o = BRAND_OUT[kind];
   const el = document.createElement('div'); el.className = 'panel';
-  const bg = kind === 'bannerDark' ? 'light' : 'dark';
+  const bg = kind === 'bannerDark' || kind === 'favicon' ? 'light' : 'dark'; // favicon on light so its dark tile shows
   el.innerHTML = `
     <strong>${o.label}</strong> <span class="sub">${o.w}×${o.h}</span>
     <div class="bstage ${bg}${kind === 'favicon' ? ' small' : ''}"><canvas width="${o.w}" height="${o.h}"></canvas></div>
