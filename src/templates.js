@@ -34,8 +34,8 @@ FH.templates = (function () {
   const gold = '#d9b46a';
 
   const builtin = [
-    // Style A, as drawn by the demo: title baseline 70 from the bottom, 70 from the left, "BROWSE" above it.
-    make('cover', 'style-a', 'Style A', [
+    // The demo's Style A: title baseline 70 from the bottom, 70 from the left, "BROWSE" above it.
+    make('cover', 'classic', 'Classic', [
       full(1920, 1080),
       bottomFade(1920, 1080, 0.65),
       text({ name: 'Browse', text: 'BROWSE', font: 'Inter', size: 32, spacing: 9, align: 'left', x: 74, y: 809, fill: { c1: '#f2f2f2' }, shadow: soft }),

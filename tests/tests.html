@@ -605,9 +605,9 @@ test('builtins_are_the_picked_set', async () => {
     const own = FH.templates.builtin.filter(t => t.type === type);
     own.forEach(t => assert(FH.validScene(t.scene) && t.builtin && t.width === FH.TYPES[type].w && t.height === FH.TYPES[type].h, t.name));
   }
-  assertEqual(FH.templates.builtin[0].name, 'Style A');
+  assertEqual(FH.templates.builtin[0].name, 'Classic');
   const names = type => FH.templates.builtin.filter(t => t.type === type).map(t => t.name);
-  assertEqual(names('cover'), ['Style A', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
+  assertEqual(names('cover'), ['Classic', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
   assert(FH.templates.builtin.find(t => t.name === 'Porthole').scene.layers.some(l => l.crop === 'ellipse'), 'porthole is not round');
   assertEqual(names('poster'), ['Classic one-sheet', 'Quiet minimal', 'Gilded epic', 'Slant split']);
   assertEqual(names('banner'), ['Left title', 'Quiet minimal', 'Neon']);
@@ -858,7 +858,7 @@ test('new_screen_shows_one_type_at_a_time', async () => {
   await openNew();
   assertEqual(newHost.querySelectorAll('.types button').length, 4);
   assertEqual(typeButton('cover').getAttribute('aria-pressed'), 'true');
-  assertEqual(startNames(), ['Blank', 'Style A', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
+  assertEqual(startNames(), ['Blank', 'Classic', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
   typeButton('poster').click();
   await until(() => startNames()[1] === 'Classic one-sheet', 'poster templates');
   assertEqual(startNames(), ['Blank', 'Classic one-sheet', 'Quiet minimal', 'Gilded epic', 'Slant split']);
@@ -1634,10 +1634,10 @@ test('editing_and_saving_leaves_the_default_untouched', async () => {
   await E().open(FH.templates.instantiate(original), noAsset);
   const title = E().scene().layers.at(-1);
   E().update(title.id, { text: 'MINE', fill: { c1: '#ff0000' } }); await E().ready();
-  const mine = FH.templates.fromArtwork(E().artwork(), await FH.templates.freeName('Style A'));
+  const mine = FH.templates.fromArtwork(E().artwork(), await FH.templates.freeName('Classic'));
   await FH.templates.save(mine);
   assertEqual(JSON.stringify(original), before);
-  assertEqual((await FH.templates.list('cover')).map(t => t.name), ['Style A', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split', 'Style A 2']);
+  assertEqual((await FH.templates.list('cover')).map(t => t.name), ['Classic', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split', 'Classic 2']);
 });
 
 test('a_saved_template_never_takes_an_existing_name', async () => {
