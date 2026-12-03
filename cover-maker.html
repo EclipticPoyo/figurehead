@@ -119,14 +119,17 @@ function drawCover(ctx, w, h, s, title) {
   const label = title.toUpperCase();
   const asc = ctx.measureText(label).actualBoundingBoxAscent;
   spaced(ctx, label, 70 * k, base, 4 * t);
-  ctx.globalAlpha = 0.7;
-  ctx.font = `300 ${30 * t}px Inter, sans-serif`;
+  // BROWSE: semibold, near-full opacity and a soft shadow so it stays readable on busy or light images.
+  ctx.globalAlpha = 0.95;
+  ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 10 * t; ctx.shadowOffsetY = 2 * t;
+  ctx.font = `600 ${32 * t}px Inter, sans-serif`;
   spaced(ctx, 'BROWSE', 74 * k, base - asc - 26 * t, 9 * t);
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   ctx.globalAlpha = 1;
 }
 
 async function fontsReady() {
-  try { await Promise.all([document.fonts.load('190px Anton'), document.fonts.load('300 30px Inter')]); } catch (e) {}
+  try { await Promise.all([document.fonts.load('190px Anton'), document.fonts.load('600 32px Inter')]); } catch (e) {}
 }
 
 // <colour-helpers>
