@@ -22,7 +22,7 @@ The **Cover text** sliders at the top change the size and brightness of the titl
 
 **Your logo:** a square, transparent, single-colour PNG of at least 1024×1024 (or an SVG), filling its canvas with only a small margin. Under 536px it still works but warns that the icon will look soft. An image with no transparency is rejected because it can't be recoloured. Non-square logos are fitted inside the square without cropping.
 
-The white Icon Transparent can disappear on a light Jellyfin theme; the tool warns when the chosen colour is hard to read on light or dark pages.
+A ready-made example is in [examples/](examples/): `helm-wheel.svg` and `helm-wheel-1024.png`, plus the exported set. The white Icon Transparent can disappear on a light Jellyfin theme; the tool warns when the chosen colour is hard to read on light or dark pages.
 
 ## Details
 
@@ -46,5 +46,6 @@ No build step or install. Download `cover-maker.html` and open it in a browser. 
 | `cover-maker.html` | The whole app (HTML, CSS and JS) |
 | `index.html` | Redirect so GitHub Pages opens the app at the site root |
 | `design.md` | The approved design |
+| `examples/` | Example Helm logo and exported branding set |
 | `docs/` | Design spec and implementation plans |
 | `mockups/` | Early style and font mockups, for reference |
