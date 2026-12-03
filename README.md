@@ -68,7 +68,7 @@ Your browser may ask to let the page access devices on your local network; allow
 
 Artwork is saved automatically in the browser you are using. Clearing the browser's site data deletes it.
 
-A downloaded copy opened from your computer and the website keep **separate** storage. To move work between them, or to another computer, use **Back up** in My artwork, then **Load backup** on the other side. Loading adds to what is there and never overwrites. **Export selected (.zip)** saves several PNGs at once.
+A downloaded copy opened from your computer and the website keep **separate** storage. To move work between them, or to another computer, use **Back up** in My artwork, then **Load backup** on the other side. Loading adds to what is there and never overwrites. **Export selected (.zip)** saves several PNGs at once. **Reset all data** deletes everything Figurehead has saved in that browser, after asking; it can't be undone.
 
 ## Server branding
 

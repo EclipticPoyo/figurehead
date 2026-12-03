@@ -2812,6 +2812,40 @@ test('sliders_snap_when_dragged', async () => {
   assertEqual([move('angle', 41), move('angle', 355)], [45, 355]);
 });
 
+test('reset_all_data', async () => {
+  await freshStore();
+  await openGallery();
+  let reloads = 0, others = true, dropped = 0;
+  FH.gallery.mount(galleryHost, { onOpen() {}, onNew() {}, othersOpen: async () => others, onReset: () => { dropped++; }, reload: () => { reloads++; } });
+  await FH.store.put('artworks', art([]));
+  await FH.store.put('assets', { id: 'a1', blob: new Blob(['x']) });
+  localStorage.setItem('figurehead-jellyfin-server', 'https://media.example.com');
+  localStorage.setItem('someone-elses', 'kept');
+  await FH.gallery.refresh();
+  const button = () => buttonIn(galleryHost, 'Reset all data');
+  assert(button().classList.contains('danger'), 'not coloured as dangerous');
+  const dialog = () => document.querySelector('dialog.dialog');
+  const count = async () => (await FH.store.all('artworks')).length + (await FH.store.all('assets')).length;
+  button().click();
+  await until(() => dialog(), 'told about the other tab');
+  assert(dialog().textContent.includes('Close other Figurehead tabs'), 'wrong message');
+  dialog().querySelector('button.primary').click();
+  others = false;
+  button().click();
+  await until(() => dialog(), 'asked');
+  assert(dialog().textContent.includes("can't be undone"), 'no warning');
+  assertEqual(document.activeElement.textContent, 'Cancel');
+  buttonIn(dialog(), 'Cancel').click();
+  await settle();
+  assertEqual([await count(), reloads, dropped], [2, 0, 0]);
+  button().click();
+  await until(() => dialog(), 'asked again');
+  buttonIn(dialog(), 'Delete everything').click();
+  await until(() => reloads === 1, 'reset');
+  assertEqual([await count(), dropped, localStorage.getItem('figurehead-jellyfin-server'), localStorage.getItem('someone-elses')], [0, 1, null, 'kept']);
+  localStorage.removeItem('someone-elses');
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

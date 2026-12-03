@@ -50,12 +50,13 @@
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 
   // One dialog; resolves with `answer(true)` for the main button and `answer(false)` for Cancel or Escape.
-  function open(message, { ok = 'OK', cancel = 'Cancel', danger = false, field = null }, answer) {
+  function open(message, { ok = 'OK', cancel = 'Cancel', danger = false, careful = false, field = null }, answer) {
     return new Promise(resolve => {
       const box = el('dialog', { className: 'dialog' });
       const done = yes => { const value = answer(yes); box.close(); box.remove(); resolve(value); };
       const buttons = el('div', { className: 'buttons' });
-      if (cancel) buttons.append(el('button', { type: 'button', textContent: cancel, onclick: () => done(false) }));
+      const back = cancel ? el('button', { type: 'button', textContent: cancel, onclick: () => done(false) }) : null;
+      if (back) buttons.append(back);
       const main = el('button', { type: 'submit', className: danger ? 'primary danger' : 'primary', textContent: ok });
       buttons.append(main);
       const form = el('form', {}, el('p', { textContent: message }), ...(field ? [field] : []), buttons);
@@ -66,7 +67,8 @@
       box.addEventListener('keydown', e => e.stopPropagation());
       document.body.appendChild(box);
       box.showModal();
-      if (field) field.select(); else main.focus();
+      // A `careful` question starts on Cancel, so a stray Enter does no harm.
+      if (field) field.select(); else (careful && back ? back : main).focus();
     });
   }
 

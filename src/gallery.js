@@ -78,6 +78,19 @@ FH.gallery = (function () {
     if (files.length) FH.saveBlob(FH.makeZip(files), 'figurehead-artwork.zip');
   }
 
+  // Everything Figurehead keeps in this browser. Other sites on the same address keep their own.
+  async function resetAll() {
+    if (await handlers.othersOpen?.()) return FH.ui.alert('Close other Figurehead tabs first, or they could save their work back.');
+    const yes = await FH.ui.confirm("Delete all your artwork, sets, templates, pictures and settings in this browser? This can't be undone. Back up first if you want to keep anything.",
+      { ok: 'Delete everything', danger: true, careful: true });
+    if (!yes) return;
+    handlers.onReset?.();
+    await FH.store.clear();
+    try { for (const key of Object.keys(localStorage)) if (key.startsWith('figurehead-')) localStorage.removeItem(key); } catch (e) { /* storage blocked */ }
+    // A fresh start also forgets what the open page still holds.
+    if (handlers.reload) handlers.reload(); else location.reload();
+  }
+
   function toolbar() {
     const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
     file.onchange = async () => {
@@ -96,6 +109,7 @@ FH.gallery = (function () {
     return el('div', { className: 'toolbar' }, FH.formatSelect(), exportButton,
       el('button', { textContent: 'Back up', title: 'Download all artwork and templates as one file', onclick: report(async () => FH.saveBlob(await FH.backup.create(), 'figurehead-backup.json')) }),
       el('button', { textContent: 'Load backup', title: 'Add the contents of a backup file', onclick: () => file.click() }),
+      el('button', { textContent: 'Reset all data', title: 'Delete everything Figurehead has saved in this browser', className: 'primary danger', onclick: report(resetAll) }),
       file);
   }
 

@@ -104,7 +104,7 @@
     presence.set(fresh.id);
   }
 
-  FH.gallery.mount($('galleryView'), { onOpen: openArtwork, onOpenSet: openSet, onNew: showNew });
+  FH.gallery.mount($('galleryView'), { othersOpen: () => presence.othersExist(), onReset: () => saver.drop(), onOpen: openArtwork, onOpenSet: openSet, onNew: showNew });
   FH.branding.mount($('brandingView'));
   $('tabBranding').onclick = showBranding;
   $('tabGallery').onclick = showGallery;

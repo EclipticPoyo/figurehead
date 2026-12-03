@@ -56,6 +56,17 @@ FH.store = (function () {
     });
   }
 
+  // Empties every kind, all or nothing.
+  async function clear() {
+    if (!db) await (opening || open());
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(KINDS, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = tx.onerror = () => reject(tx.error || new Error('the browser refused the write'));
+      for (const kind of KINDS) tx.objectStore(kind).clear();
+    });
+  }
+
   const reason = e => (e && e.name === 'QuotaExceededError' ? 'storage is full' : (e && e.message) || 'unknown error');
 
   function autosave(getArtwork, onStatus = () => {}, kindOf = () => 'artworks') {
@@ -120,5 +131,5 @@ FH.store = (function () {
     };
   }
 
-  return { open, putAll, put, get, all, del, autosave, pruneAssets, presence, reason };
+  return { open, clear, putAll, put, get, all, del, autosave, pruneAssets, presence, reason };
 })();
