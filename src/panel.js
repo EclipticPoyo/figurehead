@@ -321,7 +321,15 @@ FH.panel = (function () {
     row('Saturation', range('adjust.saturation', -1, 1, 0.01));
     row('Blur', range('adjust.blur', 0, 0.5, 0.01));
     row('Tint', range('adjust.tintAmount', 0, 1, 0.01), colour('adjust.tintColor', 'Tint colour'));
-    row('', el('button', { textContent: 'Reset adjustments', onclick: () => FH.editor.update(current.id, { adjust: FH.newLayer('image').adjust }) }));
+    const looks = el('div', { className: 'looks' });
+    for (const [value, label] of [['none', 'None'], ['bw', 'Black and white'], ['sepia', 'Sepia'], ['warm', 'Warm'], ['cool', 'Cool'], ['faded', 'Faded']]) {
+      const b = el('button', { type: 'button', textContent: label, className: current.filter === value ? 'on' : '', onclick: () => FH.editor.update(current.id, { filter: value }) });
+      b.dataset.filter = value;
+      looks.appendChild(b);
+    }
+    heading('Filter');
+    add(looks);
+    row('', el('button', { textContent: 'Reset adjustments', onclick: () => FH.editor.update(current.id, { adjust: FH.newLayer('image').adjust, filter: 'none' }) }));
   }
 
   function fade() {
@@ -398,6 +406,7 @@ FH.panel = (function () {
     if (layer.locked) { root.appendChild(el('p', { className: 'empty', textContent: 'This layer is locked. Unlock it in the layer list to edit it.' })); return; }
     if (sections[layer.type]) sections[layer.type]();
     body = null;
+    row('Blend', select('blend', [['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light']]));
     row('Angle', range('angle', 0, 359)).classList.add('turn');
     arrange(1);
     body = null;

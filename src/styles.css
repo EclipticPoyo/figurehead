@@ -124,6 +124,9 @@ input.num::-webkit-inner-spin-button{-webkit-appearance:none}
 .line .segmented button{flex:1;padding:3px 0;border-color:transparent;background:transparent;color:var(--muted)}
 .line .segmented button.on{background:var(--accent);color:var(--on)}
 .arrange .icon{width:16px;height:16px}
+.looks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.looks button{padding:5px 6px}
+.looks button.on{background:var(--accent);color:var(--on)}
 .presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
 .presets button{height:38px;padding:0;font:18px Anton,Impact,sans-serif;color:#fff;background:#121113;border-color:#3c393f}
 .presets button:hover:not(:disabled){background:#1a191b;border-color:var(--accent);transform:translateY(-1px)}

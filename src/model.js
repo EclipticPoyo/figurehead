@@ -26,18 +26,21 @@ const DEFAULTS = {
     outline: { width: 0, color: '#000000' },
     shadow: { on: false, blur: 12, dx: 0, dy: 6, color: '#000000' },
     glow: { blur: 0, color: '#7c6cff' },
+    blend: 'normal', // how it mixes with what is below
   }),
   image: () => ({
     assetId: null, w: 800, h: 450, zoom: 1, px: 0.5, py: 0.5,
     adjust: { brightness: 0, contrast: 0, saturation: 0, blur: 0, tintColor: '#7c6cff', tintAmount: 0 },
     slant: 0, // degrees the left and right edges lean
     crop: 'rect', // 'rect' | 'ellipse', which ignores the slant
+    filter: 'none', // a one-click look, applied before the sliders
+    blend: 'normal',
   }),
   shape: () => ({
     shape: 'rect', // 'rect' | 'ellipse' | 'line'
-    w: 600, h: 300, fill: gradientFill('#7c6cff'), outline: { width: 0, color: '#ffffff' }, opacity: 1, slant: 0,
+    w: 600, h: 300, fill: gradientFill('#7c6cff'), outline: { width: 0, color: '#ffffff' }, opacity: 1, slant: 0, blend: 'normal',
   }),
-  fade: () => ({ w: 1920, h: 700, color: '#000000', opacity: 0.85, from: 'bottom' }), // from: the opaque side
+  fade: () => ({ w: 1920, h: 700, color: '#000000', opacity: 0.85, from: 'bottom', blend: 'normal' }), // from: the opaque side
 };
 const NAMES = { text: 'Text', image: 'Image', fade: 'Fade', shape: 'Shape' };
 const base = type => ({ id: FH.newId(), type, name: NAMES[type], x: 0, y: 0, angle: 0, hidden: false, locked: false });

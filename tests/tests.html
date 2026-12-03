@@ -594,7 +594,7 @@ test('panel_matches_layer_type', async () => {
   const t = textAt(1, 1), i = FH.newLayer('image', { assetId: id }), f = FH.newLayer('fade');
   await openEditor('cover', [t, i, f], undefined, fromAssets);
   E().select(t.id); assertEqual(showing(), ['Text', 'Style', 'Effects', 'Arrange']);
-  E().select(i.id); assertEqual(showing(), ['Image', 'Adjust', 'Arrange']);
+  E().select(i.id); assertEqual(showing(), ['Image', 'Adjust', 'Filter', 'Arrange']);
   E().select(f.id); assertEqual(showing(), ['Fade', 'Arrange']);
   E().select(null); assertEqual(showing(), []);
 });
@@ -1933,6 +1933,28 @@ test('branding_swatch_override_redraws', async () => {
   host.querySelector('.reset').click();
   assert(host.querySelector('.reset').classList.contains('hide'), 'reset did not redraw');
   host.remove();
+});
+
+// ---- blend and filters ----
+const middle = async (a, getAsset) => { const d = imagePixels(await exportImage(a, getAsset)); const i = (50 * 100 + 50) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+const hundred = layers => art(layers, 'custom', { w: 100, h: 100 });
+const block = (fill, extra = {}) => FH.newLayer('shape', { x: 50, y: 50, w: 100, h: 100, fill: { c1: fill }, ...extra });
+
+test('multiply_darkens_what_is_below', async () => {
+  assertEqual(await middle(hundred([block('#ff0000'), block('#ffffff')])), [255, 255, 255]);
+  assertEqual(await middle(hundred([block('#ff0000'), block('#ffffff', { blend: 'multiply' })])), [255, 0, 0]);
+});
+
+test('bw_filter_greys_picture', async () => {
+  const id = FH.newId(), blob = await solidBlob(100, 100, '#ff0000');
+  const [r, g, b] = await middle(hundred([FH.newLayer('image', { assetId: id, x: 50, y: 50, w: 100, h: 100, filter: 'bw' })]), async () => blob);
+  assert(r === g && g === b && r > 0 && r < 255, [r, g, b].join());
+});
+
+test('old_scene_gets_blend_and_filter', async () => {
+  const old = FH.newLayer('image'); delete old.blend; delete old.filter;
+  const scene = FH.upgradeScene({ background: '#000000', layers: [old] });
+  assertEqual([scene.layers[0].blend, scene.layers[0].filter, FH.validScene(scene)], ['normal', 'none', true]);
 });
 
 // ---- runner ----

@@ -72,8 +72,18 @@ FH.source = function (assetId, getAsset) {
   return sources.get(assetId);
 };
 
-function filtersFor(a) {
-  const f = fabric.filters, list = [];
+// One-click looks for pictures.
+const PRESETS = {
+  none: () => [],
+  bw: f => [new f.Grayscale()],
+  sepia: f => [new f.Sepia()],
+  warm: f => [new f.ColorMatrix({ matrix: [1.1, 0, 0, 0, 0.03, 0, 1.0, 0, 0, 0.01, 0, 0, 0.85, 0, 0, 0, 0, 0, 1, 0] })],
+  cool: f => [new f.ColorMatrix({ matrix: [0.87, 0, 0, 0, 0, 0, 1.0, 0, 0, 0.01, 0, 0, 1.12, 0, 0.03, 0, 0, 0, 1, 0] })],
+  faded: f => [new f.Saturation({ saturation: -0.35 }), new f.Contrast({ contrast: -0.15 }), new f.Brightness({ brightness: 0.06 })],
+};
+
+function filtersFor(a, preset) {
+  const f = fabric.filters, list = (PRESETS[preset] || PRESETS.none)(f);
   if (a.brightness) list.push(new f.Brightness({ brightness: a.brightness }));
   if (a.contrast) list.push(new f.Contrast({ contrast: a.contrast }));
   if (a.saturation) list.push(new f.Saturation({ saturation: a.saturation }));
@@ -82,10 +92,10 @@ function filtersFor(a) {
   return list;
 }
 
-function adjusted(assetId, src, adjust) {
-  const list = filtersFor(adjust);
+function adjusted(assetId, src, adjust, preset) {
+  const list = filtersFor(adjust, preset);
   if (!list.length) return src;
-  const key = assetId + JSON.stringify(adjust);
+  const key = assetId + preset + JSON.stringify(adjust);
   if (!filtered.has(key)) {
     const f = new fabric.FabricImage(src);
     f.filters = list;
@@ -234,13 +244,14 @@ FH.makeObject = async function (layer, getAsset, forExport, labels = true) {
   else if (layer.type === 'shape') obj = new FH.Shape({ ...centred(layer), width: layer.w, height: layer.h, strokeWidth: 0, opacity: layer.opacity, layer: structuredClone(layer), objectCaching: false });
   else {
     const src = layer.assetId ? await FH.source(layer.assetId, getAsset) : null;
-    if (src) obj = imageObject(layer, adjusted(layer.assetId, src, layer.adjust));
+    if (src) obj = imageObject(layer, adjusted(layer.assetId, src, layer.adjust, layer.filter));
     else if (forExport) return null;
     else obj = slotObject(layer, labels);
   }
   // An empty slot is always shown and never picked up; clicks on it are handled by the editor.
   const slot = FH.isSlot(layer);
   obj.set({ visible: slot || !layer.hidden, selectable: !slot && !layer.locked, evented: !slot && !layer.locked && !layer.hidden });
+  obj.set('globalCompositeOperation', !layer.blend || layer.blend === 'normal' ? 'source-over' : layer.blend);
   obj.layerId = layer.id;
   return obj;
 };
