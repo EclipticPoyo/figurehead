@@ -416,6 +416,54 @@ FH.editor = (function () {
     update(panId, { px, py }, { record: false, render: false, panel: false });
   }
 
+  // ---- copy and paste ----
+  // Copied layers are kept here, so they can be pasted into another artwork. The marker left on the
+  // system clipboard tells a later paste that layers, not an outside picture, were copied last.
+  const MARK = 'figurehead-layers:';
+  let copied = [], copies = 0;
+  function copy() {
+    const chosen = layers().filter(l => picks.includes(l.id));
+    if (!chosen.length) return false;
+    copied = structuredClone(chosen); copies++;
+    return true;
+  }
+  function pasteLayers() {
+    if (!copied.length) return;
+    const taken = l => layers().some(o => o.type === l.type && o.x === l.x && o.y === l.y);
+    change(() => {
+      picks = copied.map(l => {
+        const next = { ...structuredClone(l), id: FH.newId(), locked: false };
+        while (taken(next)) { next.x += 24; next.y += 24; }
+        layers().push(next);
+        return next.id;
+      });
+    });
+  }
+  // data is the system clipboard, or null to paste the copied layers.
+  async function paste(data) {
+    const marked = !!data && data.getData('text/plain').startsWith(MARK);
+    const file = data && !marked && [...data.files].find(f => f.type.startsWith('image/'));
+    if (file) {
+      const chosen = only();
+      await addImage(file, chosen && chosen.type === 'image' && !chosen.locked ? chosen.id : null);
+    } else if (!data || marked) pasteLayers();
+  }
+  // Typing, and dialogs, keep the browser's own copy and paste.
+  function ownsClipboard(e) {
+    const active = artwork && canvas.getActiveObject();
+    return !!artwork && !!els.stage.offsetParent && !(active && active.isEditing) && !isTyping(e.target) && !isTyping(document.activeElement) && !document.querySelector('dialog[open]');
+  }
+  function onCopy(e) {
+    if (!ownsClipboard(e) || !copy()) return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', MARK + copies);
+  }
+  function onPaste(e) {
+    if (!ownsClipboard(e)) return;
+    e.preventDefault();
+    paste(e.clipboardData).catch(err => emit(messageFns, err.message));
+  }
+
   // ---- canvas events ----
   const tidy = v => Math.round(v * 1000) / 1000;
   const targetsFor = obj => FH.snap.targets(artwork.width, artwork.height,
@@ -785,6 +833,8 @@ FH.editor = (function () {
       commit(); draw();
     });
     document.addEventListener('keydown', onKey);
+    document.addEventListener('copy', onCopy);
+    document.addEventListener('paste', onPaste);
     document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) hideMenu(); });
     new ResizeObserver(resize).observe(els.stage);
     resize();
@@ -824,7 +874,7 @@ FH.editor = (function () {
   }
 
   return {
-    mount, open, fit, zoomTo, addImage, slotAt, pan, panning: () => panId, select, selectMany, add, update, remove, removeMany, reorder, duplicate, duplicateMany, startTyping, commit,
+    mount, open, fit, zoomTo, copy, paste, addImage, slotAt, pan, panning: () => panId, select, selectMany, add, update, remove, removeMany, reorder, duplicate, duplicateMany, startTyping, commit,
     selection: () => [...picks],
     close: () => {
       const active = canvas.getActiveObject();

@@ -1783,6 +1783,45 @@ test('touch_long_press_opens_the_menu', async () => {
   document.querySelector('.menu').remove();
 });
 
+// ---- pasting ----
+const clip = ({ file, text } = {}) => { const d = new DataTransfer(); if (file) d.items.add(file); if (text) d.setData('text/plain', text); return d; };
+
+test('paste_copies_layers_between_artworks', async () => {
+  const a = textAt(300, 300);
+  await openEditor('cover', [a]);
+  E().select(a.id); E().copy();
+  await openEditor('poster', []);
+  await E().paste(null); await E().ready();
+  const [p] = E().scene().layers;
+  assertEqual([E().scene().layers.length, p.id !== a.id, p.text, p.x], [1, true, 'HI', 300]);
+  await E().paste(null);
+  assertEqual(E().scene().layers[1].x, 324);
+});
+
+test('paste_image_fills_empty_slot', async () => {
+  E_onAssetOnce();
+  const slot = FH.newLayer('image', { x: 960, y: 540, w: 1920, h: 1080 });
+  await openEditor('cover', [slot], undefined, fromAssets);
+  await E().paste(clip({ file: await imageFile(40, 40) })); await E().ready();
+  assertEqual([E().scene().layers.length, !!layerById(slot.id).assetId], [1, true]);
+});
+
+test('paste_ignored_while_typing', async () => {
+  const a = textAt(300, 300);
+  await openEditor('cover', [a]);
+  E().select(a.id); E().copy();
+  const input = document.body.appendChild(document.createElement('input'));
+  input.focus();
+  input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clip({ text: 'figurehead-layers:1' }) }));
+  await settle(50);
+  const count = E().scene().layers.length;
+  input.remove();
+  assertEqual(count, 1);
+  document.body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clip({ text: 'figurehead-layers:1' }) }));
+  await settle(50);
+  assertEqual(E().scene().layers.length, 2);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];
