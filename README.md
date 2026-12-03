@@ -75,6 +75,10 @@ Upload them under Dashboard → General → Branding.
 
 A sample logo and exported set are in [examples/](examples/).
 
+## What's next
+
+See the [roadmap](ROADMAP.md).
+
 ## Run it locally
 
 Download the repo and open `editor.html` in a browser. No build or install. Fonts load from Google Fonts, so you need to be online for them.
