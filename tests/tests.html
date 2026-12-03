@@ -2847,6 +2847,10 @@ test('reset_all_data', async () => {
   localStorage.removeItem('someone-elses');
 });
 
+test('favicon_linked', async () => {
+  assert(window.fixtures.editor.includes('<link rel="icon" type="image/svg+xml" href="favicon.svg">'), 'no favicon');
+});
+
 // ---- runner ----
 (async () => {
   const results = [];
