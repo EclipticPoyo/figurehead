@@ -5,6 +5,7 @@ Single-file local tool that makes four matching 1920x1080 Jellyfin library cover
 ## Layout
 
 - `cover-maker.html`: the whole app (HTML, CSS, JS). Open it directly in a browser; there is no build step, server or dependency install.
+- `index.html`: tiny redirect to `cover-maker.html` so GitHub Pages serves the app at the site root (https://eclipticpoyo.github.io/jellyfin-library-cover-studio/). Pages serves `main`, root folder.
 - `design.md`: approved design. Treat it as the spec; don't re-litigate decisions listed under "Decided by user".
 - `docs/superpowers/plans/`: implementation plans, including Review Focus edge cases.
 - `mockups/`: early style/font mockups, reference only.
