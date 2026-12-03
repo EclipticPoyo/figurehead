@@ -12,11 +12,11 @@ FH.addFade = function () {
 };
 
 FH.editor = (function () {
-  const SNAP_PX = 12, HISTORY = 100, PADDING = 0;
+  const SNAP_PX = 8, HISTORY = 100, PADDING = 0;
   let els = null, canvas = null, artwork = null, getAsset = null;
   let selected = null, menu = null;
   let undoStack = [], redoStack = [], pending = null; // pending = scene as it was before an uncommitted change
-  let rendering = Promise.resolve(), queued = false, guides = {};
+  let rendering = Promise.resolve(), queued = false, guides = { x: [], y: [] };
   let panId = null, panStart = null;
   const changeFns = [], selectFns = [], historyFns = [], assetFns = [], pickFns = [], messageFns = [];
 
@@ -194,18 +194,52 @@ FH.editor = (function () {
 
   // ---- canvas events ----
   const tidy = v => Math.round(v * 1000) / 1000;
-  function moving(obj) {
-    const t = SNAP_PX / canvas.getZoom(), cx = artwork.width / 2, cy = artwork.height / 2;
-    const c = obj.getCenterPoint();
-    guides = { x: Math.abs(c.x - cx) <= t, y: Math.abs(c.y - cy) <= t };
-    if (guides.x) obj.set('left', tidy(obj.left + cx - c.x));
-    if (guides.y) obj.set('top', tidy(obj.top + cy - c.y));
-    if (guides.x || guides.y) obj.setCoords();
+  const targetsFor = obj => FH.snap.targets(artwork.width, artwork.height,
+    canvas.getObjects().filter(o => o !== obj && o.visible).map(o => o.getBoundingRect()));
+  const noGuides = () => ({ x: [], y: [] });
+
+  function moving(obj, e) {
+    guides = noGuides();
+    if (e && e.altKey) return; // Alt places freely
+    obj.setCoords();
+    const t = SNAP_PX / canvas.getZoom(), b = obj.getBoundingRect(), targets = targetsFor(obj);
+    const x = FH.snap.axis([b.left, b.left + b.width / 2, b.left + b.width], targets.x, t);
+    const y = FH.snap.axis([b.top, b.top + b.height / 2, b.top + b.height], targets.y, t);
+    if (x) { obj.set('left', tidy(obj.left + x.delta)); guides.x = [x.line]; }
+    if (y) { obj.set('top', tidy(obj.top + y.delta)); guides.y = [y.line]; }
+    if (x || y) obj.setCoords();
+  }
+
+  // Resizing and cropping: the dragged edge lands on the line and the opposite edge stays put.
+  function scaling(obj, e, transform) {
+    guides = noGuides();
+    if ((e && e.altKey) || !transform || obj.angle % 360 !== 0) return;
+    const c = transform.corner || '';
+    const side = { l: c === 'ml' || c === 'tl' || c === 'bl', r: c === 'mr' || c === 'tr' || c === 'br', t: c === 'mt' || c === 'tl' || c === 'tr', b: c === 'mb' || c === 'bl' || c === 'br' };
+    obj.setCoords();
+    const t = SNAP_PX / canvas.getZoom(), b = obj.getBoundingRect(), targets = targetsFor(obj);
+    const x = side.l || side.r ? FH.snap.axis([side.l ? b.left : b.left + b.width], targets.x, t) : null;
+    const y = side.t || side.b ? FH.snap.axis([side.t ? b.top : b.top + b.height], targets.y, t) : null;
+    if (!x && !y) return;
+    const grow = (hit, size, low) => (size + (low ? -hit.delta : hit.delta)) / size;
+    const anchor = obj.getPointByOrigin(transform.originX, transform.originY);
+    if (c.length === 2 && c[0] !== 'm') { // a corner keeps proportions, so only the closer line can win
+      const useX = x && (!y || Math.abs(x.delta) <= Math.abs(y.delta));
+      const k = useX ? grow(x, b.width, side.l) : grow(y, b.height, side.t);
+      if (!(k > 0)) return;
+      obj.set({ scaleX: obj.scaleX * k, scaleY: obj.scaleY * k });
+      guides = useX ? { x: [x.line], y: [] } : { x: [], y: [y.line] };
+    } else {
+      if (x && grow(x, b.width, side.l) > 0) { obj.set('scaleX', obj.scaleX * grow(x, b.width, side.l)); guides.x = [x.line]; }
+      if (y && grow(y, b.height, side.t) > 0) { obj.set('scaleY', obj.scaleY * grow(y, b.height, side.t)); guides.y = [y.line]; }
+    }
+    obj.setPositionByOrigin(anchor, transform.originX, transform.originY);
+    obj.setCoords();
   }
 
   // Turns what Fabric did to an object back into model values.
   function modified(obj) {
-    guides = {};
+    guides = noGuides();
     const l = find(obj.layerId);
     if (!l) return;
     const patch = { x: obj.left, y: obj.top };
@@ -219,14 +253,15 @@ FH.editor = (function () {
   }
 
   function drawGuides() {
-    if (!guides.x && !guides.y) return;
-    const ctx = canvas.getContext(), r = canvas.getRetinaScaling(), w = canvas.getWidth(), h = canvas.getHeight();
+    if (!guides.x.length && !guides.y.length) return;
+    const ctx = canvas.getContext(), r = canvas.getRetinaScaling(), w = canvas.getWidth(), h = canvas.getHeight(), k = canvas.getZoom();
+    const crisp = (v, max) => Math.min(max - 0.5, Math.max(0.5, Math.round(v * k) + 0.5));
     ctx.save();
     ctx.setTransform(r, 0, 0, r, 0, 0);
     ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 1;
     ctx.beginPath();
-    if (guides.x) { ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); }
-    if (guides.y) { ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); }
+    for (const x of guides.x) { ctx.moveTo(crisp(x, w), 0); ctx.lineTo(crisp(x, w), h); }
+    for (const y of guides.y) { ctx.moveTo(0, crisp(y, h)); ctx.lineTo(w, crisp(y, h)); }
     ctx.stroke();
     ctx.restore();
   }
@@ -335,10 +370,12 @@ FH.editor = (function () {
     els.stage.appendChild(el);
     canvas = new fabric.Canvas(el, { preserveObjectStacking: true, selection: false, fireRightClick: true, stopContextMenu: true });
     canvas.wrapperEl.classList.add('artboard');
-    canvas.on('object:moving', e => moving(e.target));
+    canvas.centeredKey = null; // Alt means "don't snap" here, not "resize from the centre"
+    canvas.on('object:moving', e => moving(e.target, e.e));
+    canvas.on('object:scaling', e => scaling(e.target, e.e, e.transform));
     canvas.on('object:modified', e => modified(e.target));
     canvas.on('after:render', drawGuides);
-    canvas.on('mouse:up', () => { if (guides.x || guides.y) { guides = {}; canvas.requestRenderAll(); } });
+    canvas.on('mouse:up', () => { if (guides.x.length || guides.y.length) { guides = noGuides(); canvas.requestRenderAll(); } });
     // Events without a pointer event come from our own redraws and are ignored.
     canvas.on('selection:created', e => { if (e.e) select(e.selected[0].layerId); });
     canvas.on('selection:updated', e => { if (e.e) select(e.selected[0].layerId); });
@@ -385,7 +422,7 @@ FH.editor = (function () {
     const active = canvas.getActiveObject();
     if (active && active.isEditing) active.exitEditing();
     artwork = next; getAsset = assets;
-    selected = null; panId = null; panStart = null; undoStack = []; redoStack = []; pending = null; guides = {};
+    selected = null; panId = null; panStart = null; undoStack = []; redoStack = []; pending = null; guides = noGuides();
     canvas.discardActiveObject();
     canvas.remove(...canvas.getObjects());
     fit(); list(); emit(selectFns, null); emit(historyFns);
@@ -416,6 +453,7 @@ FH.editor = (function () {
     canvas: () => canvas,
     selected: () => (artwork ? find(selected) : null),
     ready: () => rendering,
+    guides: () => guides,
     undo: () => travel(undoStack, redoStack),
     redo: () => travel(redoStack, undoStack),
     canUndo: () => undoStack.length > 0,

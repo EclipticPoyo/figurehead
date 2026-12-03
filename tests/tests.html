@@ -6,6 +6,7 @@
 <script src="../src/model.js"></script>
 <script src="../src/render.js"></script>
 <script src="../src/backup.js"></script>
+<script src="../src/snap.js"></script>
 <script src="../src/editor.js"></script>
 <script src="../src/panel.js"></script>
 <script src="../src/store.js"></script>
@@ -222,7 +223,7 @@ test('snap_to_centre', async () => {
   const l = textAt(300, 300);
   await openEditor('cover', [l]);
   const zoom = E().canvas().getZoom();
-  await dragTo(l.id, 960 + 11 / zoom, 540 - 11 / zoom, 1);
+  await dragTo(l.id, 960 + 7 / zoom, 540 - 7 / zoom, 1);
   assertEqual([layerById(l.id).x, layerById(l.id).y], [960, 540]);
   await dragTo(l.id, 960 + 20 / zoom, 300, 1);
   assert(layerById(l.id).x !== 960, 'snapped from too far away');
@@ -872,6 +873,77 @@ test('slot_label_is_in_the_corner_and_not_in_thumbnails', async () => {
   assert(!light(screen, 400, 100, 120, 300, 180), 'label still sits where titles go');
   const thumb = imagePixels(await blobImage(await FH.thumbnail(a, noAsset, 400)));
   assert(!light(thumb, 400, 8, 8, 392, 292), 'thumbnail carries the label');
+});
+
+// ---- snapping ----
+const boxOf = id => objectFor(id).getBoundingRect();
+const shapeLayer = (x, y, w = 200, h = 100) => FH.newLayer('image', { x, y, w, h }); // an empty slot has an exact box
+async function moveTo(id, x, y, alt = false) {
+  const obj = objectFor(id);
+  obj.set({ left: x, top: y }); obj.setCoords();
+  E().canvas().fire('object:moving', { target: obj, e: { altKey: alt } });
+  E().canvas().fire('object:modified', { target: obj });
+  await E().ready();
+  return [layerById(id).x, layerById(id).y];
+}
+const px = n => n / E().canvas().getZoom();
+const near = (a, b, what) => assert(Math.abs(a - b) < 0.6, `${what}: ${a} is not ${b}`);
+
+test('snap_margin_scales_with_size', async () => {
+  assertEqual([FH.snap.margin(1920, 1080), FH.snap.margin(1000, 1500), FH.snap.margin(1000, 185)], [70, 65, 12]);
+});
+
+test('move_snaps_edges_to_margin_and_edges', async () => {
+  const a = shapeLayer(900, 500);
+  await openEditor('cover', [a]);
+  let [x] = await moveTo(a.id, 70 + 100 + px(5), 300); near(x, 170, 'left edge to margin');
+  [x] = await moveTo(a.id, 1920 - 100 - px(5), 300); near(x, 1820, 'right edge to artwork edge');
+});
+
+test('move_snaps_to_other_items_but_not_hidden_ones', async () => {
+  const a = shapeLayer(900, 500), other = shapeLayer(500, 800);
+  await openEditor('cover', [other, a]);
+  let [x] = await moveTo(a.id, 700 + px(5), 300); near(x, 700, 'left edge to the other right edge');
+  E().update(other.id, { hidden: true }); await E().ready();
+  [x] = await moveTo(a.id, 700 + px(5), 300); near(x, 700 + px(5), 'snapped to a hidden item');
+});
+
+test('alt_moves_freely', async () => {
+  const a = shapeLayer(900, 500);
+  await openEditor('cover', [a]);
+  const [x] = await moveTo(a.id, 170 + px(5), 300, true);
+  near(x, 170 + px(5), 'Alt still snapped');
+  assertEqual(E().canvas().centeredKey, null);
+});
+
+async function resizeTo(id, corner, sx, sy, originX, originY) {
+  const obj = objectFor(id);
+  const anchor = obj.getPointByOrigin(originX, originY);
+  obj.set({ scaleX: sx, scaleY: sy }); obj.setPositionByOrigin(anchor, originX, originY); obj.setCoords();
+  E().canvas().fire('object:scaling', { target: obj, e: {}, transform: { corner, originX, originY } });
+  const box = boxOf(id), guides = E().guides();
+  E().canvas().fire('object:modified', { target: obj }); await E().ready();
+  return { box, guides, l: layerById(id) };
+}
+
+test('side_resize_snaps_and_keeps_the_other_edge', async () => {
+  const a = shapeLayer(900, 500, 200, 100); // left edge 800, right 1000
+  await openEditor('cover', [a]);
+  const want = 1850 - 800; // right edge to the 1850 margin
+  const r = await resizeTo(a.id, 'mr', (want - px(5)) / 200, 1, 'left', 'center');
+  near(r.l.x - r.l.w / 2, 800, 'left edge moved');
+  assert(Math.abs(r.l.x + r.l.w / 2 - 1850) < 1.5, 'right edge at ' + (r.l.x + r.l.w / 2));
+  assert(r.guides.x.includes(1850), 'no guide');
+});
+
+test('corner_resize_snaps_in_proportion', async () => {
+  const a = shapeLayer(900, 500, 200, 100); // top-left at 800,450
+  await openEditor('cover', [a]);
+  const k = (1920 - 800 - px(4)) / 200;
+  const r = await resizeTo(a.id, 'br', k, k, 'left', 'top');
+  assert(Math.abs(r.l.x + r.l.w / 2 - 1920) < 1.5, 'right edge at ' + (r.l.x + r.l.w / 2));
+  near(r.l.w / r.l.h, 2, 'shape changed');
+  assert(Math.abs(r.l.y - r.l.h / 2 - 450) < 1.5, 'top moved');
 });
 
 // ---- runner ----
