@@ -1015,6 +1015,63 @@ test('drop_finds_a_rotated_slot', async () => {
   assertEqual(E().slotAt({ x: 750, y: 500 }), undefined);
 });
 
+// ---- shapes and slant ----
+const small = layers => { const a = art(layers, 'custom', { w: 200, h: 100 }); a.scene.background = '#000000'; return a; };
+const shot = async (layers, getAsset) => {
+  const d = imagePixels(await exportImage(small(layers), getAsset));
+  return (x, y) => Array.from(d.slice((y * 200 + x) * 4, (y * 200 + x) * 4 + 3));
+};
+const shape = o => FH.newLayer('shape', { x: 100, y: 50, w: 160, h: 80, fill: { c1: '#ff0000' }, ...o });
+const isRed = p => p[0] > 200 && p[1] < 60 && p[2] < 60;
+const isDark = p => p[0] < 30 && p[1] < 30 && p[2] < 30;
+
+test('shapes_export_their_outline_of_pixels', async () => {
+  let at = await shot([shape({ shape: 'rect' })]);
+  assert(isRed(at(100, 50)) && isRed(at(23, 13)) && isDark(at(10, 50)), 'rectangle');
+  at = await shot([shape({ shape: 'ellipse' })]);
+  assert(isRed(at(100, 50)) && isDark(at(24, 14)), 'ellipse');
+  at = await shot([shape({ shape: 'line', h: 6 })]);
+  assert(isRed(at(100, 50)) && isDark(at(100, 40)), 'line');
+});
+
+test('shape_gradient_outline_opacity', async () => {
+  let at = await shot([shape({ fill: { c1: '#ff0000', c2: '#0000ff' } })]);
+  assert(at(100, 13)[0] > 200 && at(100, 87)[2] > 200, 'gradient');
+  at = await shot([shape({ outline: { width: 10, color: '#00ff00' } })]);
+  assert(at(21, 50)[1] > 200 && isRed(at(100, 50)), 'outline');
+  at = await shot([shape({ opacity: 0.5 })]);
+  assert(Math.abs(at(100, 50)[0] - 128) < 4, 'opacity ' + at(100, 50)[0]);
+});
+
+test('slant_cuts_shapes_and_frames', async () => {
+  const id = FH.newId(); assets.set(id, await solidBlob(50, 50, '#ff0000'));
+  for (const layer of [shape({ slant: 30 }), FH.newLayer('image', { x: 100, y: 50, w: 160, h: 80, assetId: id, slant: 30 })]) {
+    const at = await shot([layer], fromAssets);
+    assert(isDark(at(24, 14)) && isDark(at(176, 86)), layer.type + ': slanted corners not empty');
+    assert(isRed(at(176, 14)) && isRed(at(24, 86)) && isRed(at(100, 50)), layer.type + ': kept corners missing');
+  }
+  const at = await shot([shape({ slant: -30 })]);
+  assert(isRed(at(24, 14)) && isDark(at(176, 14)), 'negative slant leans the other way');
+});
+
+test('huge_slant_is_clamped', async () => {
+  const at = await shot([shape({ w: 40, slant: 45 })]);
+  assert(isRed(at(100, 50)), 'shape turned inside out');
+  assert(isDark(at(75, 50)) && isDark(at(125, 50)), 'spills outside its box');
+});
+
+test('add_shape_from_the_editor', async () => {
+  await openEditor('cover', [textAt(1, 1)]);
+  for (const kind of ['rect', 'ellipse', 'line']) FH.addShape(kind);
+  await E().ready();
+  assertEqual(E().scene().layers.slice(1).map(l => [l.shape, l.name]), [['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['line', 'Line']]);
+  assert(FH.validScene(E().scene()), 'not valid');
+  assertEqual(showing(), ['SHAPE']);
+  assert(!objectFor(E().scene().layers[3].id).isControlVisible('mt'), 'a line can be stretched into a block');
+  const t = FH.templates.fromArtwork(E().artwork(), 'x');
+  assertEqual(t.scene.layers.length, 4);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

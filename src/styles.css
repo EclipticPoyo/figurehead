@@ -26,7 +26,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:248px minmax(0,1fr) 
 .hint{margin:6px 0 0;text-align:center;color:#6f6f7d}
 h4{margin:14px 0 8px;font-size:11px;letter-spacing:.09em;color:var(--muted)}
 h4:first-child{margin-top:0}
-.add{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.add{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.shapes{display:grid;gap:4px;margin-top:6px;padding:6px;border:1px solid var(--line);border-radius:10px}
 .layer{display:flex;gap:4px;align-items:center;padding:5px;border-radius:9px;cursor:grab}
 .layer.on{background:rgba(124,108,255,.28)}
 .layer canvas{width:48px;height:27px;flex:none;border-radius:4px;background:#2a2a35}

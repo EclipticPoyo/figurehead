@@ -96,12 +96,28 @@ FH.panel = (function () {
     row('Glow', range('glow.blur', 0, 80), colour('glow.color', 'Glow colour'));
   }
 
+  const slant = () => row('Slant', range('slant', -45, 45));
+
+  function shape() {
+    heading('SHAPE');
+    const second = colour('fill.c2', 'Second colour');
+    if (!current.fill.c2) second.value = '#ffd166';
+    second.addEventListener('change', () => show(FH.editor.selected()));
+    row('Colour', colour('fill.c1', 'Colour'));
+    row('Gradient', toggle('gradient', !!current.fill.c2, () => ({ fill: { c2: current.fill.c2 ? null : second.value } })), second);
+    if (current.shape === 'line') row('Thickness', range('h', 1, 100));
+    row('Outline', range('outline.width', 0, 40), colour('outline.color', 'Outline colour'));
+    row('Opacity', range('opacity', 0, 1, 0.01));
+    if (current.shape === 'rect') slant();
+  }
+
   function image() {
     heading('IMAGE');
-    if (!current.assetId) { root.appendChild(el('p', { className: 'empty', textContent: 'Empty slot. Double-click it, or drop a picture on it.' })); return; }
+    if (!current.assetId) { root.appendChild(el('p', { className: 'empty', textContent: 'Empty slot. Double-click it, or drop a picture on it.' })); slant(); return; }
     row('Zoom', range('zoom', 1, 4, 0.01));
     const panning = FH.editor.panning() === current.id;
     row('Position', el('button', { textContent: panning ? 'Done' : 'Drag picture', className: panning ? 'on' : '', onclick: () => FH.editor.pan(panning ? null : current.id) }));
+    slant();
     heading('ADJUST');
     row('Brightness', range('adjust.brightness', -0.6, 0.6, 0.01));
     row('Contrast', range('adjust.contrast', -0.6, 0.6, 0.01));
@@ -128,7 +144,7 @@ FH.panel = (function () {
     row('Colour', colour('color', 'Fade colour'));
   }
 
-  const sections = { text, image, fade };
+  const sections = { text, image, fade, shape };
 
   function show(layer) {
     if (!root) return;

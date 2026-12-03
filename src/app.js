@@ -103,6 +103,8 @@
   };
 
   $('addFade').onclick = () => FH.addFade();
+  $('addShape').onclick = () => { $('shapes').hidden = !$('shapes').hidden; };
+  for (const button of $('shapes').children) button.onclick = () => { $('shapes').hidden = true; FH.addShape(button.dataset.shape); };
 
   let pickSlot = null;
   function pickImage(slotId) { pickSlot = slotId; $('file').click(); }

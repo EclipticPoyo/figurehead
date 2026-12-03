@@ -124,7 +124,8 @@ function fadeObject(l) {
 // An image slot with nothing in it: shown while editing, left out of exports.
 FH.SlotRect = class extends fabric.Rect {
   _render(ctx) {
-    super._render(ctx);
+    FH.slantPath(ctx, this.width, this.height, this.slant);
+    this._renderPaintInOrder(ctx);
     if (!this.labelled) return;
     // In the corner, so it stays clear of titles laid over the slot.
     const size = Math.max(10, Math.min(this.width, this.height) * 0.07);
@@ -136,7 +137,7 @@ FH.SlotRect = class extends fabric.Rect {
 
 function slotObject(l, labelled) {
   const line = Math.max(1, Math.min(l.w, l.h) * 0.006);
-  return new FH.SlotRect({ labelled, ...centred(l), width: l.w - line, height: l.h - line, strokeWidth: line, stroke: '#8a8a9c', strokeDashArray: [line * 5, line * 4], fill: 'rgba(255,255,255,0.06)' });
+  return new FH.SlotRect({ labelled, slant: l.slant, objectCaching: false, ...centred(l), width: l.w - line, height: l.h - line, strokeWidth: line, stroke: '#8a8a9c', strokeDashArray: [line * 5, line * 4], fill: 'rgba(255,255,255,0.06)' });
 }
 
 // The picture always covers its frame; px and py say which part of the overflow shows.
@@ -144,6 +145,42 @@ FH.coverRect = function (iw, ih, fw, fh, zoom, px, py) {
   const scale = Math.max(fw / iw, fh / ih) * Math.max(1, zoom);
   const sw = fw / scale, sh = fh / scale;
   return { sx: (iw - sw) * px, sy: (ih - sh) * py, sw, sh, scale };
+};
+
+// A box whose left and right edges lean by `slant` degrees. It stays inside w×h.
+FH.slantPath = function (ctx, w, h, slant) {
+  const d = Math.min(Math.abs(Math.tan((slant || 0) * Math.PI / 180)) * h, w * 0.9);
+  const top = slant > 0 ? d : 0, bottom = slant > 0 ? 0 : d;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2 + top, -h / 2);
+  ctx.lineTo(w / 2 - bottom, -h / 2);
+  ctx.lineTo(w / 2 - top, h / 2);
+  ctx.lineTo(-w / 2 + bottom, h / 2);
+  ctx.closePath();
+};
+
+// Rectangles, ellipses and lines. Drawn at their current size, so slant and outline don't stretch mid-drag.
+FH.Shape = class extends fabric.Rect {
+  _render(ctx) {
+    const l = this.layer, kx = Math.abs(this.scaleX) || 1, ky = Math.abs(this.scaleY) || 1;
+    const w = this.width * kx, h = this.height * ky;
+    ctx.save();
+    ctx.scale(1 / kx, 1 / ky);
+    if (l.shape === 'ellipse') { ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); }
+    else FH.slantPath(ctx, w, h, l.slant);
+    let fill = l.fill.c1;
+    if (l.fill.c2) {
+      fill = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+      fill.addColorStop(0, l.fill.c1); fill.addColorStop(1, l.fill.c2);
+    }
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (l.outline.width > 0) {
+      ctx.clip(); // the outline sits inside the shape, so the box stays its true size
+      ctx.lineWidth = l.outline.width * 2; ctx.strokeStyle = l.outline.color; ctx.stroke();
+    }
+    ctx.restore();
+  }
 };
 
 // A frame that crops its picture while being drawn, so resizing it never stretches the picture, even mid-drag.
@@ -154,19 +191,21 @@ FH.Frame = class extends fabric.Rect {
     const r = FH.coverRect(el.naturalWidth || el.width, el.naturalHeight || el.height, w, h, this.zoom, this.px, this.py);
     ctx.save();
     ctx.scale(1 / kx, 1 / ky);
+    if (this.slant) { FH.slantPath(ctx, w, h, this.slant); ctx.clip(); }
     ctx.drawImage(el, r.sx, r.sy, r.sw, r.sh, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
 };
 
 function imageObject(l, el) {
-  return new FH.Frame({ ...centred(l), width: l.w, height: l.h, strokeWidth: 0, picture: el, zoom: l.zoom, px: l.px, py: l.py, objectCaching: false });
+  return new FH.Frame({ ...centred(l), width: l.w, height: l.h, strokeWidth: 0, picture: el, zoom: l.zoom, px: l.px, py: l.py, slant: l.slant, objectCaching: false });
 }
 
 FH.makeObject = async function (layer, getAsset, forExport, labels = true) {
   let obj;
   if (layer.type === 'text') obj = new FH.GlowText(layer.text, FH.textProps(layer));
   else if (layer.type === 'fade') obj = fadeObject(layer);
+  else if (layer.type === 'shape') obj = new FH.Shape({ ...centred(layer), width: layer.w, height: layer.h, strokeWidth: 0, opacity: layer.opacity, layer: structuredClone(layer), objectCaching: false });
   else {
     const src = layer.assetId ? await FH.source(layer.assetId, getAsset) : null;
     if (src) obj = imageObject(layer, adjusted(layer.assetId, src, layer.adjust));

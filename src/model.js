@@ -25,10 +25,15 @@ const DEFAULTS = {
   image: () => ({
     assetId: null, w: 800, h: 450, zoom: 1, px: 0.5, py: 0.5,
     adjust: { brightness: 0, contrast: 0, saturation: 0, blur: 0, tintColor: '#7c6cff', tintAmount: 0 },
+    slant: 0, // degrees the left and right edges lean
+  }),
+  shape: () => ({
+    shape: 'rect', // 'rect' | 'ellipse' | 'line'
+    w: 600, h: 300, fill: { c1: '#7c6cff', c2: null }, outline: { width: 0, color: '#ffffff' }, opacity: 1, slant: 0,
   }),
   fade: () => ({ w: 1920, h: 700, color: '#000000', opacity: 0.85 }),
 };
-const NAMES = { text: 'Text', image: 'Image', fade: 'Fade' };
+const NAMES = { text: 'Text', image: 'Image', fade: 'Fade', shape: 'Shape' };
 const base = type => ({ id: FH.newId(), type, name: NAMES[type], x: 0, y: 0, angle: 0, hidden: false, locked: false });
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 

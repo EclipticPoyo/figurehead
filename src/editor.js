@@ -11,6 +11,21 @@ FH.addFade = function () {
   return layer;
 };
 
+// A new shape in the middle of the artwork, sized to suit it.
+FH.addShape = function (kind) {
+  const { width: W, height: H } = FH.editor.artwork();
+  const side = Math.round(Math.min(W, H) * 0.35);
+  const size = {
+    rect: { w: Math.round(W * 0.4), h: Math.round(H * 0.2) },
+    ellipse: { w: side, h: side },
+    line: { w: Math.round(W * 0.4), h: Math.max(4, Math.round(H * 0.008)) },
+  }[kind];
+  const name = { rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line' }[kind];
+  const layer = FH.newLayer('shape', { shape: kind, name, x: W / 2, y: H / 2, ...size, ...(kind === 'line' ? { fill: { c1: '#ffffff' } } : {}) });
+  FH.editor.add(layer);
+  return layer;
+};
+
 FH.editor = (function () {
   const SNAP_PX = 8, HISTORY = 100, PADDING = 0;
   let els = null, canvas = null, artwork = null, getAsset = null;
@@ -81,6 +96,8 @@ FH.editor = (function () {
       o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#7c6cff', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true });
       o.set({ snapAngle: 45, snapThreshold: 5 });
       if (l && l.type === 'text') o.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
+      // A line changes length by its ends; thickness is a setting.
+      if (l && l.shape === 'line') o.setControlsVisibility({ mt: false, mb: false, tl: false, tr: false, bl: false, br: false });
       const panning = o.layerId === panId;
       o.set({ lockMovementX: panning, lockMovementY: panning, hasControls: !panning, borderColor: panning ? '#ff5fa2' : '#ffffff', hoverCursor: panning ? 'grab' : null });
     }
@@ -331,6 +348,11 @@ FH.editor = (function () {
     } else if (l.type === 'fade') {
       const g = x.createLinearGradient(0, 54, 0, 0); g.addColorStop(0, l.color); g.addColorStop(1, 'rgba(128,128,128,0)');
       x.fillStyle = g; x.fillRect(0, 0, 96, 54);
+    } else if (l.type === 'shape') {
+      x.fillStyle = l.fill.c1; x.beginPath();
+      if (l.shape === 'ellipse') x.ellipse(48, 27, 20, 20, 0, 0, Math.PI * 2);
+      else x.rect(18, l.shape === 'line' ? 25 : 12, 60, l.shape === 'line' ? 4 : 30);
+      x.fill();
     } else if (l.assetId) {
       FH.source(l.assetId, getAsset).then(src => {
         if (!src) return;
