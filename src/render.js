@@ -10,6 +10,50 @@ FH.GlowText = class extends fabric.IText {
     super.mouseUpHandler(info);
   }
 
+  // Fabric makes text on a path only as big as the path; the letters need room around it.
+  initDimensions() {
+    super.initDimensions();
+    if (!this.path) return;
+    const pad = this.fontSize * 1.2;
+    this.width = this.path.width + 2 * pad;
+    this.height = this.path.height + 2 * pad;
+  }
+
+  // Bends the line into an arc of `degrees`. A pixel of slack: on a path even slightly too short, Fabric wraps a letter round to the other end.
+  curve(degrees) {
+    const t = Math.abs(degrees) * Math.PI / 180, up = degrees > 0, spacing = this.charSpacing;
+    // The tops of smiling letters lean together; spread them by about what the inner arc loses (0.75 is a cap's height).
+    if (!up) {
+      this.set('charSpacing', spacing + t * 750 / [...this.text].length);
+      this.initDimensions();
+    }
+    const length = this.measureLine(0).width + Math.max(0, this._getWidthOfCharSpacing()) + 1, r = length / t; // with the spacing after the last letter
+    const x = r * Math.sin(t / 2), y = (up ? 1 : -1) * r * (1 - Math.cos(t / 2));
+    const align = this.textAlign, anchor = { left: this.left, top: this.top };
+    this.straight = { textAlign: align, charSpacing: spacing, ...anchor };
+    this.set({ path: new fabric.Path(`M ${-x} ${y} A ${r} ${r} 0 0 ${up ? 1 : 0} ${x} ${y}`, { visible: false }), textAlign: 'center' });
+    this.initDimensions();
+    // Left-aligned text keeps its start where the layer is, not the edge of the padded box.
+    this.nudge = this.originX === 'left' ? this.fontSize * 1.2 : 0;
+    const a = this.angle * Math.PI / 180;
+    this.set({ left: anchor.left - Math.cos(a) * this.nudge, top: anchor.top - Math.sin(a) * this.nudge });
+    this.setCoords();
+  }
+
+  // Typing along an arc is awkward, so the line is straight until it is left.
+  enterEditing(e) {
+    if (this.path) {
+      const { textAlign, charSpacing, left, top } = this.straight;
+      this.path = null;
+      this.nudge = 0;
+      this.set({ textAlign, charSpacing, left, top });
+      this.initDimensions();
+      this.setCoords();
+      this.dirty = true;
+    }
+    return super.enterEditing(e);
+  }
+
   render(ctx) {
     const glow = this.glow;
     if (glow && glow.blur > 0) {
@@ -238,10 +282,11 @@ FH.makeObject = async function (layer, getAsset, forExport, labels = true, width
   let obj;
   if (layer.type === 'text') {
     obj = new FH.GlowText(layer.text, FH.textProps(layer));
+    if (FH.curveOf(layer)) obj.curve(FH.curveOf(layer));
     obj.set('fill', textGradient(layer.fill, obj.width, obj.height));
     // A set's title too long for its cover shrinks. The model keeps the shared size.
-    obj.fitScale = layer.fit ? Math.min(1, FH.sets.room(layer, width, height) / obj.width) : 1;
-    if (obj.fitScale < 1) obj.set({ scaleX: obj.fitScale, scaleY: obj.fitScale });
+    obj.fitScale = layer.fit ? Math.min(1, FH.sets.room(layer, width, height) / (obj.path ? obj.path.width + obj.fontSize : obj.width)) : 1;
+    if (obj.fitScale < 1) { obj.set({ scaleX: obj.fitScale, scaleY: obj.fitScale }); obj.setCoords(); }
   }
   else if (layer.type === 'fade') obj = fadeObject(layer);
   else if (layer.type === 'shape') obj = new FH.Shape({ ...centred(layer), width: layer.w, height: layer.h, strokeWidth: 0, opacity: layer.opacity, layer: structuredClone(layer), objectCaching: false });

@@ -11,6 +11,8 @@ FH.FONTS = [
   { name: 'Playfair Display', w: 800 }, { name: 'Cinzel', w: 700 }, { name: 'Russo One', w: 400 }, { name: 'Inter', w: 600 },
 ];
 FH.fontWeight = name => (FH.FONTS.find(f => f.name === name) || { w: 400 }).w;
+// The curve a text layer is drawn with: only a single line of two or more letters bends.
+FH.curveOf = l => (!l.text || l.text.includes('\n') || [...l.text].length < 2 ? 0 : Math.min(180, Math.max(-180, l.curve || 0)));
 // A picture slot with nothing in it is a place to drop a picture, not yet a layer.
 FH.isSlot = l => l.type === 'image' && !l.assetId;
 FH.newId = () => crypto.randomUUID();
@@ -27,6 +29,7 @@ const DEFAULTS = {
     shadow: { on: false, blur: 12, dx: 0, dy: 6, color: '#000000' },
     glow: { blur: 0, color: '#7c6cff' },
     blend: 'normal', // how it mixes with what is below
+    curve: 0, // degrees of arc the line covers: positive arches, negative smiles
   }),
   image: () => ({
     assetId: null, w: 800, h: 450, zoom: 1, px: 0.5, py: 0.5,

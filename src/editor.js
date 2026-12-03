@@ -560,6 +560,11 @@ FH.editor = (function () {
   // Turns what Fabric did to an object back into model values.
   function patchFor(l, obj) {
     const patch = { x: obj.left, y: obj.top, angle: Math.round((((obj.angle % 360) + 360) % 360) * 10) / 10 };
+    if (obj.nudge) { // curved left-aligned text sits a little before its layer's position
+      const a = obj.angle * Math.PI / 180, d = obj.nudge * Math.abs(obj.scaleX);
+      patch.x += Math.cos(a) * d;
+      patch.y += Math.sin(a) * d;
+    }
     const fitted = obj.fitScale || 1; // shrinking to fit is not a resize
     const sx = Math.abs(obj.scaleX) / fitted, sy = Math.abs(obj.scaleY) / fitted;
     if (l.type === 'text') {

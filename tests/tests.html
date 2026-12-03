@@ -2677,6 +2677,111 @@ test('csp_present', async () => {
   assert(![...page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].some(m => m[1].trim()), 'inline script');
 });
 
+// ---- curved text ----
+const arc = (o = {}) => FH.newLayer('text', { text: 'HHHHHHHHH', x: 960, y: 540, size: 150, ...o });
+// The rows and columns the white ink covers.
+const inkOf = async layer => {
+  const a = art([layer]); a.scene.background = '#000000';
+  const img = await exportImage(a), data = imagePixels(img), w = img.naturalWidth;
+  const columns = new Map(); let top = 1e9, bottom = -1;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] < 128) continue;
+    const x = (i / 4) % w, y = Math.floor(i / 4 / w);
+    const c = columns.get(x) || columns.set(x, [1e9, -1]).get(x);
+    c[0] = Math.min(c[0], y); c[1] = Math.max(c[1], y); top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
+  const xs = [...columns.keys()].sort((a, b) => a - b);
+  const mean = list => list.reduce((n, x) => n + (columns.get(x)[0] + columns.get(x)[1]) / 2, 0) / list.length;
+  return { data, left: xs[0], right: xs.at(-1), top, bottom, middle: mean(xs.filter(x => Math.abs(x - 960) < 60)), ends: mean([...xs.slice(0, 20), ...xs.slice(-20)]) };
+};
+
+test('curve_value', async () => {
+  const layer = arc(); delete layer.curve;
+  FH.upgradeScene({ layers: [layer] });
+  assertEqual(layer.curve, 0);
+  assertEqual([200, -999, 90].map(curve => FH.curveOf(arc({ curve }))), [180, -180, 90]);
+  assertEqual([FH.curveOf(arc({ curve: 90, text: 'A\nB' })), FH.curveOf(arc({ curve: 90, text: 'A' })), FH.curveOf(arc({ curve: 90, text: '' }))], [0, 0, 0]);
+});
+
+test('curve_arches_and_smiles', async () => {
+  const flat = await inkOf(arc()), arch = await inkOf(arc({ curve: 120 })), smile = await inkOf(arc({ curve: -120 }));
+  assert(arch.middle < arch.ends - 80, 'no arch: ' + [arch.middle, arch.ends]);
+  assert(smile.middle > smile.ends + 80, 'no smile: ' + [smile.middle, smile.ends]);
+  assert(Math.abs(flat.middle - flat.ends) < 3, 'straight text bent');
+  await inkOf(arc({ text: '', curve: 90 }));
+});
+
+test('curve_is_not_clipped', async () => {
+  for (const curve of [15, 180, -180]) {
+    const o = await FH.makeObject(arc({ curve, glow: { blur: 0, color: '#000000' }, outline: { width: 10, color: '#ffffff' } }), noAsset, true);
+    const own = await inkOf(arc({ curve, outline: { width: 10, color: '#ffffff' } }));
+    const box = o.getBoundingRect();
+    assert(own.left >= box.left - 1 && own.right <= box.left + box.width + 1 && own.top >= box.top - 1 && own.bottom <= box.top + box.height + 1,
+      'ink outside the box at ' + curve + ': ' + JSON.stringify([own.left, own.right, own.top, own.bottom, box]));
+  }
+});
+
+test('curve_left_aligned_stays_put', async () => {
+  const flat = await inkOf(arc({ align: 'left', x: 300 })), bent = await inkOf(arc({ align: 'left', x: 300, curve: 10 }));
+  assert(Math.abs(flat.left - bent.left) < 12, 'jumped: ' + [flat.left, bent.left]);
+});
+
+test('curve_editor', async () => {
+  const layer = arc({ align: 'left', x: 300, curve: 90 });
+  await openEditor('cover', [layer]);
+  const o = objectFor(layer.id);
+  // Moving it must record where the layer is, not where the padded box is.
+  E().canvas().setActiveObject(o);
+  o.set({ left: o.left + 10 });
+  E().canvas().fire('object:modified', { target: o });
+  await settle();
+  assert(Math.abs(layerById(layer.id).x - 310) < 0.5, 'x drifted to ' + layerById(layer.id).x);
+  const again = objectFor(layer.id);
+  E().canvas().setActiveObject(again);
+  again.enterEditing();
+  assert(!again.path, 'curved while typing');
+  assert(Math.abs(again.left - layerById(layer.id).x) < 0.5, 'jumped on typing');
+  again.exitEditing();
+  await settle();
+  assert(objectFor(layer.id).path, 'curve not back');
+  assertEqual(layerById(layer.id).curve, 90);
+});
+
+test('curve_slider', async () => {
+  const layer = arc();
+  await openEditor('cover', [layer]);
+  E().select(layer.id);
+  await settle();
+  const slider = () => settings().querySelector('input[type=range][data-path="curve"]');
+  assertEqual([slider()?.min, slider()?.max], ['-180', '180']);
+  E().update(layer.id, { text: 'A\nB' });
+  E().select(layer.id);
+  await settle();
+  assert(!slider(), 'offered for two lines');
+});
+
+test('curve_long_set_title_shrinks', async () => {
+  const o = await FH.makeObject(arc({ text: 'W'.repeat(60), curve: 40, fit: true }), noAsset, true, true, 1920, 1080);
+  assert(o.fitScale < 1 && o.getBoundingRect().width < 2300, 'not shrunk: ' + o.fitScale);
+});
+
+test('curve_smile_gives_letters_room', async () => {
+  // The tops of smiling letters lean together, so they need more room along the line than arching ones.
+  const make = curve => FH.makeObject(arc({ curve }), noAsset, true);
+  const up = await make(90), down = await make(-90);
+  const length = o => o.path.segmentsInfo.at(-1).length;
+  assert(length(down) > length(up) + 100, 'no extra room: ' + [length(up), length(down)]);
+});
+
+test('curve_letters_stay_in_order', async () => {
+  for (const curve of [90, -90]) for (const spacing of [-4, 0, 40]) {
+    const o = await FH.makeObject(arc({ curve, spacing }), noAsset, true);
+    o.measureLine(0);
+    const at = o.__charBounds[0].slice(0, 9).map(b => b.renderLeft);
+    assert(at.every((x, i) => !i || x > at[i - 1]), 'wrapped at ' + [curve, spacing]);
+  }
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

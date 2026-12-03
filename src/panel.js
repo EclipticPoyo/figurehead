@@ -280,6 +280,7 @@ FH.panel = (function () {
     fontList();
     row('Size', range('size', 12, 600));
     row('Spacing', range('spacing', -10, 60));
+    if (!current.text.includes('\n')) row('Curve', range('curve', -180, 180));
     heading('Style');
     presets();
     if (!current.fill.c2) row('Colour', colour('fill.c1', 'Colour'));
