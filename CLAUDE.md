@@ -7,7 +7,7 @@ A tool to design artwork for your media server.
 - The current app is the **technical demo**, tagged `tech-demo`. It was called Jellyfin Branding Studio.
 - Next is a lightweight in-browser design tool, built in this repo. It is still being brainstormed; no design is approved.
 - `design.md`, the old specs and everything below this section describe the demo only. They do not limit the new design.
-- The GitHub repo is private and GitHub Pages is off.
+- The GitHub repo (EclipticPoyo/figurehead) is public. GitHub Pages serves the demo from `main`, root folder, at https://eclipticpoyo.github.io/figurehead/ via the `index.html` redirect. Anything pushed to `main` goes live.
 
 ## The demo
 

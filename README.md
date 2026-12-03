@@ -2,7 +2,9 @@
 
 A tool to design artwork for your media server.
 
-> This is the **technical demo**. It covers Jellyfin only, and a more flexible design tool is being worked out.
+**[Open the app](https://eclipticpoyo.github.io/figurehead/)**
+
+> This is the **technical demo**, formerly Jellyfin Branding Studio. It covers Jellyfin only. A more flexible design tool is being worked out.
 
 Make matching Jellyfin images from your own artwork, in your browser:
 
@@ -40,8 +42,8 @@ A sample logo and exported set are in [examples/](examples/).
 
 ## Run it locally
 
-Open `cover-maker.html` in a browser. No build or install. The Anton font loads from Google Fonts, so go online the first time. Your images never leave your browser.
+Download the repo and open `cover-maker.html` in a browser. No build or install. Fonts load from Google Fonts, so you need to be online for them. Your images never leave your browser.
 
 ## Licence
 
-[MIT](LICENSE). Anton and Inter are loaded from Google Fonts under their own open licences. The artwork in the example covers belongs to its respective owners and is not covered by the MIT licence.
+[MIT](LICENSE). The fonts are loaded from Google Fonts under their own open licences. The artwork in the example covers belongs to its respective owners and is not covered by the MIT licence.
