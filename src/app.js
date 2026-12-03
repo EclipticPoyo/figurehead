@@ -40,7 +40,6 @@
   }
 
   function exportButtons(isSet, doc) {
-    $('send').hidden = !FH.send.fits(doc);
     $('exportSet').hidden = !isSet;
     $('exportLabel').textContent = isSet ? 'Export this cover' : 'Export';
     $('export').classList.toggle('primary', !isSet);
@@ -169,21 +168,6 @@
     const format = FH.format();
     try { FH.saveBlob(await FH.exportImage(a, getAsset, format), FH.fileNames([a.name], FH.FORMATS[format].ext)[0]); }
     catch (e) { toast(e.message); }
-  };
-
-  $('send').onclick = () => {
-    if (!$('exportSet').hidden) {
-      FH.setedit.sync();
-      const set = FH.setedit.set();
-      FH.send.open(set.items.map(item => ({
-        name: item.title,
-        bare: !!set.pictureId && !item.assetId,
-        render: () => FH.exportImage(FH.sets.artworkFor(set, item), getAsset, 'png'),
-      })));
-    } else {
-      const a = FH.editor.artwork();
-      FH.send.open([{ name: a.name, bare: false, render: () => FH.exportImage(a, getAsset, 'png') }]);
-    }
   };
 
   // Save at once when the tab is hidden or closed.

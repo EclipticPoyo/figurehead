@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src https: blob: data:; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src blob: data:; object-src 'none'; base-uri 'none'">
 <title>Figurehead</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -21,7 +21,6 @@
     <select id="format"></select>
     <button id="export" class="primary" data-icon="download"><span id="exportLabel">Export</span></button>
     <button id="exportSet" class="primary" data-icon="download" hidden>Export set</button>
-    <button id="send" class="primary" data-icon="send" title="Send to Jellyfin" aria-label="Send to Jellyfin" hidden><span>Send to Jellyfin</span></button>
   </div>
   <button id="mode" class="ghost" title="Light or dark" aria-label="Light or dark"><span class="dark-only" data-icon="sun"></span><span class="light-only" data-icon="moon"></span></button>
 </header>
@@ -60,7 +59,5 @@
 <script src="src/templates.js"></script>
 <script src="src/gallery.js"></script>
 <script src="src/branding.js"></script>
-<script src="src/jellyfin.js"></script>
-<script src="src/send.js"></script>
 <script src="src/app.js"></script>
 </body></html>

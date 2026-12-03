@@ -81,3 +81,7 @@ Known and accepted: Jellyfin's approval check puts the temporary secret in the w
 ## Before release
 
 A security review of the finished feature by a strong reviewer (owner requirement). Nothing is merged to `main` without the owner's go-ahead.
+
+## Removed
+
+The owner removed this feature on 2026-12-03 as unsafe: while signed in, the page held full administrator access to the server. Kept for the record.
