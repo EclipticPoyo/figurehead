@@ -86,6 +86,8 @@
     FH.editor.startTyping(layer.id);
   };
 
+  $('addFade').onclick = () => FH.addFade();
+
   let pickSlot = null;
   function pickImage(slotId) { pickSlot = slotId; $('file').click(); }
   $('addImage').onclick = () => {

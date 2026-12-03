@@ -63,3 +63,7 @@ h3{font-size:14px;margin:0 0 10px}
 .blank{width:240px;max-height:280px}
 .choices[data-type=poster] .blank{width:160px}
 .choices[data-type=banner] .blank{width:420px;min-height:60px}
+.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.presets button{height:38px;padding:0;font:18px Anton,Impact,sans-serif;background:#0f0f14}
+.add button{padding:6px 2px;white-space:nowrap}
+.line button{flex:none}

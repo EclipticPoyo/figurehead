@@ -502,6 +502,94 @@ test('duplicate_adds_a_copy', async () => {
   await until(async () => (await FH.store.all('artworks')).length === 2, 'duplicate');
 });
 
+// ---- effects ----
+const settings = () => host.querySelector('#tSettings');
+const slide = (path, values) => {
+  const i = settings().querySelector(`[data-path="${path}"]`);
+  for (const v of values) { i.value = v; i.dispatchEvent(new Event('input')); }
+  i.dispatchEvent(new Event('change'));
+};
+const preset = name => settings().querySelector(`[data-preset="${name}"]`).click();
+const showing = () => [...settings().querySelectorAll('h4')].map(h => h.textContent);
+
+test('preset_applies_all_fields', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  preset('Ice');
+  let now = layerById(l.id);
+  assert(now.fill.c2 && now.outline.width > 0 && now.glow.blur > 0, 'Ice not applied');
+  preset('Plain'); await E().ready();
+  now = layerById(l.id);
+  assertEqual([now.fill, now.outline.width, now.glow.blur, now.shadow.on], [{ c1: '#ffffff', c2: null }, 0, 0, false]);
+  assertEqual(now.text, 'HI');
+});
+
+test('slider_drag_is_one_undo_step', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  slide('outline.width', [2, 5, 9]); await E().ready();
+  assertEqual(layerById(l.id).outline.width, 9);
+  E().undo();
+  assertEqual(layerById(l.id).outline.width, 0);
+  assert(!E().canUndo(), 'more than one step');
+});
+
+test('gradient_and_shadow_toggles', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id);
+  const toggle = name => settings().querySelector(`[data-toggle="${name}"]`).click();
+  toggle('gradient'); toggle('shadow');
+  assert(layerById(l.id).fill.c2 && layerById(l.id).shadow.on, 'not switched on');
+  toggle('gradient'); toggle('shadow');
+  assertEqual([layerById(l.id).fill.c2, layerById(l.id).shadow.on], [null, false]);
+});
+
+test('adjustments_round_trip', async () => {
+  await freshStore();
+  const id = FH.newId(); await FH.store.put('assets', { id, blob: await solidBlob(100, 60, '#804020') });
+  const layer = FH.newLayer('image', { assetId: id, x: 100, y: 60, w: 200, h: 120 });
+  const a = art([layer], 'custom', { w: 200, h: 120 });
+  const before = imagePixels(await exportImage(a, FH.gallery.getAsset));
+  await openEditor('cover', [], undefined, FH.gallery.getAsset);
+  await E().open(a, FH.gallery.getAsset); E().select(layer.id);
+  slide('adjust.brightness', [0.2]); slide('adjust.tintAmount', [0.5]); await E().ready();
+  assertEqual([E().scene().layers[0].adjust.brightness, E().scene().layers[0].adjust.tintAmount], [0.2, 0.5]);
+  const edited = imagePixels(await exportImage(E().artwork(), FH.gallery.getAsset));
+  assert(!sameData(before, edited), 'adjusting changed nothing');
+  await FH.store.put('artworks', E().artwork());
+  const reloaded = await FH.store.get('artworks', a.id);
+  assert(sameData(edited, imagePixels(await exportImage(reloaded, FH.gallery.getAsset))), 'pixels differ after reload');
+});
+
+test('fade_opaque_bottom_clear_top', async () => {
+  const a = art([FH.newLayer('fade', { x: 50, y: 50, w: 100, h: 100, color: '#ff0000', opacity: 1 })], 'custom', { w: 100, h: 100 });
+  a.scene.background = '#000000';
+  const data = imagePixels(await exportImage(a));
+  assert(data[(99 * 100 + 50) * 4] > 240 && data[50 * 4] < 10, 'fade is the wrong way up');
+});
+
+test('fade_height_keeps_its_bottom_edge', async () => {
+  await openEditor('cover');
+  const f = FH.addFade();
+  assertEqual([f.x, f.w, f.y + f.h / 2], [960, 1920, 1080]);
+  slide('h', [300]);
+  const now = layerById(f.id);
+  assertEqual([now.h, now.y + now.h / 2], [300, 1080]);
+});
+
+test('panel_matches_layer_type', async () => {
+  const id = FH.newId(); assets.set(id, await solidBlob(10, 10, '#ffffff'));
+  const t = textAt(1, 1), i = FH.newLayer('image', { assetId: id }), f = FH.newLayer('fade');
+  await openEditor('cover', [t, i, f], undefined, fromAssets);
+  E().select(t.id); assertEqual(showing(), ['TEXT', 'EFFECTS']);
+  E().select(i.id); assertEqual(showing(), ['IMAGE', 'ADJUST']);
+  E().select(f.id); assertEqual(showing(), ['FADE']);
+  E().select(null); assertEqual(showing(), []);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

@@ -41,22 +41,94 @@ FH.panel = (function () {
     return s;
   }
 
+  // One-click text styles. Each sets every style field, so none is left over from the last one.
+  const style = (c1, c2, outline, oc, glow, gc) => ({
+    fill: { c1, c2 }, outline: { width: outline, color: oc }, glow: { blur: glow, color: gc },
+    shadow: { on: false, blur: 12, dx: 0, dy: 6, color: '#000000' },
+  });
+  const PRESETS = {
+    Plain: style('#ffffff', null, 0, '#000000', 0, '#7c6cff'),
+    Sunset: style('#ffe29a', '#ff5f6d', 0, '#000000', 0, '#7c6cff'),
+    Neon: style('#ffffff', null, 0, '#000000', 40, '#ff3df0'),
+    Outline: style('#ffffff', null, 7, '#111111', 0, '#7c6cff'),
+    Ice: style('#ffffff', '#4fc3ff', 3, '#0b2a55', 18, '#4fc3ff'),
+  };
+
+  const range = (path, min, max, step = 1, title = '') => input('range', path, { min, max, step, title });
+  const colour = (path, title) => input('color', path, { title });
+
+  function toggle(name, on, change) {
+    const b = el('button', { textContent: on ? 'On' : 'Off', className: on ? 'on' : '', onclick: () => FH.editor.update(current.id, change()) });
+    b.dataset.toggle = name;
+    return b;
+  }
+
+  function presets() {
+    const grid = el('div', { className: 'presets' });
+    for (const [name, p] of Object.entries(PRESETS)) {
+      const b = el('button', { textContent: 'Ab', title: name, onclick: () => FH.editor.update(current.id, p) });
+      b.dataset.preset = name;
+      b.style.color = p.fill.c2 || p.fill.c1;
+      if (p.glow.blur) b.style.textShadow = `0 0 10px ${p.glow.color}`;
+      if (p.outline.width) b.style.webkitTextStroke = `1px ${p.outline.color}`;
+      grid.appendChild(b);
+    }
+    root.appendChild(grid);
+  }
+
   function text() {
     heading('TEXT');
     root.appendChild(select('font', FH.FONTS.map(f => f.name)));
-    row('Size', input('range', 'size', { min: 12, max: 600 }), input('color', 'fill.c1', { title: 'Colour' }));
-    row('Spacing', input('range', 'spacing', { min: -10, max: 60, step: 1 }));
+    row('Size', range('size', 12, 600), colour('fill.c1', 'Colour'));
+    row('Spacing', range('spacing', -10, 60));
+    heading('EFFECTS');
+    presets();
+    const second = colour('fill.c2', 'Second colour');
+    if (!current.fill.c2) second.value = '#ffd166';
+    second.addEventListener('change', () => show(FH.editor.selected()));
+    row('Gradient', toggle('gradient', !!current.fill.c2, () => ({ fill: { c2: current.fill.c2 ? null : second.value } })), second);
+    row('Outline', range('outline.width', 0, 30), colour('outline.color', 'Outline colour'));
+    row('Shadow', toggle('shadow', current.shadow.on, () => ({ shadow: { on: !current.shadow.on } })), colour('shadow.color', 'Shadow colour'));
+    if (current.shadow.on) {
+      row('Softness', range('shadow.blur', 0, 80));
+      row('Offset', range('shadow.dx', -60, 60, 1, 'Left and right'), range('shadow.dy', -60, 60, 1, 'Up and down'));
+    }
+    row('Glow', range('glow.blur', 0, 80), colour('glow.color', 'Glow colour'));
   }
 
   function image() {
     heading('IMAGE');
     if (!current.assetId) { root.appendChild(el('p', { className: 'empty', textContent: 'Empty slot. Double-click it, or drop a picture on it.' })); return; }
-    row('Zoom', input('range', 'zoom', { min: 1, max: 4, step: 0.01 }));
+    row('Zoom', range('zoom', 1, 4, 0.01));
     const panning = FH.editor.panning() === current.id;
     row('Position', el('button', { textContent: panning ? 'Done' : 'Drag picture', className: panning ? 'on' : '', onclick: () => FH.editor.pan(panning ? null : current.id) }));
+    heading('ADJUST');
+    row('Brightness', range('adjust.brightness', -0.6, 0.6, 0.01));
+    row('Contrast', range('adjust.contrast', -0.6, 0.6, 0.01));
+    row('Saturation', range('adjust.saturation', -1, 1, 0.01));
+    row('Blur', range('adjust.blur', 0, 0.5, 0.01));
+    row('Tint', range('adjust.tintAmount', 0, 1, 0.01), colour('adjust.tintColor', 'Tint colour'));
+    row('', el('button', { textContent: 'Reset adjustments', onclick: () => FH.editor.update(current.id, { adjust: FH.newLayer('image').adjust }) }));
   }
 
-  const sections = { text, image };
+  function fade() {
+    heading('FADE');
+    const height = range('h', 20, FH.editor.artwork().height);
+    const bottom = current.y + current.h / 2;
+    // The fade grows upwards: its bottom edge stays where it is.
+    const apply = record => {
+      const patch = { h: +height.value, y: bottom - height.value / 2 };
+      current = FH.merge(current, patch);
+      FH.editor.update(current.id, patch, { record, panel: false });
+    };
+    height.oninput = () => apply(false);
+    height.onchange = () => apply(true);
+    row('Height', height);
+    row('Strength', range('opacity', 0, 1, 0.01));
+    row('Colour', colour('color', 'Fade colour'));
+  }
+
+  const sections = { text, image, fade };
 
   function show(layer) {
     if (!root) return;

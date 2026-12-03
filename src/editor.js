@@ -1,6 +1,16 @@
 // Selection, direct manipulation, the layer list and undo. The scene model is the truth; Fabric only draws it.
 'use strict';
 
+// A gradient for text to sit on: full width, anchored to the bottom, under the text.
+FH.addFade = function () {
+  const { width, height, scene } = FH.editor.artwork();
+  const h = Math.round(height * 0.65);
+  const layer = FH.newLayer('fade', { x: width / 2, y: height - h / 2, w: width, h });
+  const firstText = scene.layers.findIndex(l => l.type === 'text');
+  FH.editor.add(layer, firstText < 0 ? scene.layers.length : firstText);
+  return layer;
+};
+
 FH.editor = (function () {
   const SNAP_PX = 12, HISTORY = 100, PADDING = 0;
   let els = null, canvas = null, artwork = null, getAsset = null;
