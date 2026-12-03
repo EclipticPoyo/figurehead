@@ -165,7 +165,8 @@ input.num::-webkit-inner-spin-button{-webkit-appearance:none}
 .send label{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 .dialog.send input{width:100%;margin:0}
 .send .where{overflow-wrap:anywhere}
-.send .code{margin:0 0 10px;text-align:center;font:700 34px/1.2 monospace;letter-spacing:6px;user-select:all}
+.send .copied{margin:0 0 10px;text-align:center;font-size:12px;color:var(--muted)}
+.send .code{display:block;width:100%;cursor:pointer;margin:0 0 4px;text-align:center;font:700 34px/1.2 monospace;letter-spacing:6px;user-select:all}
 .send .rows{max-height:44vh;overflow:auto;margin-bottom:12px}
 .send .row{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:2px 10px;margin-bottom:8px}
 .send .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

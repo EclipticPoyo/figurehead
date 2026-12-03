@@ -30,7 +30,7 @@ FH.send = (function () {
 
     const server = el('input', { type: 'text', className: 'server', value: FH.jellyfin.saved(), placeholder: 'https://media.example.com', spellcheck: false, ariaLabel: 'Server address' });
     const connect = el('button', { type: 'submit', className: 'primary connect', textContent: 'Connect' });
-    const form = el('form', {}, el('label', {}, 'Server address', server), connect);
+    const form = el('form', {}, el('label', {}, 'Server address (must start with https://)', server), connect);
     const body = el('div', { className: 'body' });
     const status = el('p', { className: 'status', role: 'status' });
     const shut = el('button', { type: 'button', className: 'close', textContent: 'Close', onclick: () => close() });
@@ -75,6 +75,15 @@ FH.send = (function () {
       resolve();
     }
 
+    function codeBox(code) {
+      const note = el('p', { className: 'copied', role: 'status', textContent: 'Click the code to copy it.' });
+      const copy = async () => {
+        try { await navigator.clipboard.writeText(code); note.textContent = 'Copied'; }
+        catch (e) { note.textContent = "Couldn't copy. Select the code instead."; }
+      };
+      return [el('button', { type: 'button', className: 'code', title: 'Copy the code', textContent: code, onclick: copy }), note];
+    }
+
     async function start() {
       const url = FH.jellyfin.address(server.value);
       if (!url) return say("Enter your server's https:// address.");
@@ -90,7 +99,7 @@ FH.send = (function () {
         server.value = url;
         // The address could have been swapped for a relay's, which would show a real code.
         body.replaceChildren(el('p', { className: 'where', textContent: `Only approve this code if your server is ${new URL(url).host}.` }),
-          el('p', { className: 'code', textContent: code }), el('p', { textContent: HELP }));
+          ...codeBox(code), el('p', { textContent: HELP }));
         say('Waiting for you to approve the code…');
         const deadline = Date.now() + approveMs;
         for (;;) {

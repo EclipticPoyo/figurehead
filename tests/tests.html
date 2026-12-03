@@ -2643,6 +2643,32 @@ test('send_code_screen_names_the_server', async () => {
   localStorage.removeItem('figurehead-jellyfin-server');
 });
 
+test('send_says_https_is_needed', async () => {
+  const d = openSend(fakeClient());
+  assert(d.q('label').textContent.includes('must start with https://'), 'not said by the box');
+  d.q('.close').click();
+});
+
+test('send_click_copies_the_code', async () => {
+  const c = fakeClient({ approved: async () => false }), d = openSend(c), copied = [];
+  let refuse = false;
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { if (refuse) throw new Error('no'); copied.push(t); } } });
+  try {
+    d.connect();
+    await until(() => d.q('.code'), 'the code');
+    d.q('.code').click();
+    await until(() => d.q('.copied').textContent === 'Copied', 'said so');
+    assertEqual([copied, d.q('.code').textContent], [['123456'], '123456']);
+    refuse = true;
+    d.q('.code').click();
+    await until(() => d.q('.copied').textContent === "Couldn't copy. Select the code instead.", 'said it failed');
+  } finally {
+    delete navigator.clipboard;
+    d.q('.close').click();
+    localStorage.removeItem('figurehead-jellyfin-server');
+  }
+});
+
 test('csp_present', async () => {
   const page = window.fixtures.editor;
   const policy = `<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src https: blob: data:; object-src 'none'; base-uri 'none'">`;
