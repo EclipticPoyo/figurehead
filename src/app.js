@@ -110,7 +110,7 @@
 
   $('export').onclick = async () => {
     const a = FH.editor.artwork();
-    try { FH.saveBlob(await FH.exportPng(a, getAsset), (a.name.replace(/[<>:"/\\|?*]/g, '').trim() || 'artwork') + '.png'); }
+    try { FH.saveBlob(await FH.exportPng(a, getAsset), FH.fileNames([a.name])[0]); }
     catch (e) { toast(e.message); }
   };
 

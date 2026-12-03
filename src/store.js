@@ -37,6 +37,19 @@ FH.store = (function () {
   const all = kind => run(kind, 'readonly', s => s.getAll());
   const del = (kind, id) => run(kind, 'readwrite', s => s.delete(id));
 
+  // All or nothing: one transaction across every kind.
+  async function putAll(records) {
+    if (!db) await (opening || open());
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(KINDS, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = tx.onerror = () => reject(tx.error || new Error('the browser refused the write'));
+      try {
+        for (const kind of KINDS) for (const item of records[kind] || []) tx.objectStore(kind).put(item);
+      } catch (e) { tx.abort(); reject(e); }
+    });
+  }
+
   const reason = e => (e && e.name === 'QuotaExceededError' ? 'storage is full' : (e && e.message) || 'unknown error');
 
   function autosave(getArtwork, onStatus = () => {}) {
@@ -101,5 +114,5 @@ FH.store = (function () {
     };
   }
 
-  return { open, put, get, all, del, autosave, pruneAssets, presence, reason };
+  return { open, putAll, put, get, all, del, autosave, pruneAssets, presence, reason };
 })();

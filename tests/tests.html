@@ -5,6 +5,7 @@
 <script src="../lib/fabric.min.js"></script>
 <script src="../src/model.js"></script>
 <script src="../src/render.js"></script>
+<script src="../src/backup.js"></script>
 <script src="../src/editor.js"></script>
 <script src="../src/panel.js"></script>
 <script src="../src/store.js"></script>
@@ -655,6 +656,84 @@ test('add_image_fills_an_empty_slot', async () => {
   await E().addImage(await imageFile(300, 200));
   assertEqual(E().scene().layers.length, count);
   assert(E().scene().layers[0].assetId, 'slot still empty');
+});
+
+// ---- backup and multi-export ----
+const everything = async () => ({ a: await FH.store.all('artworks'), t: await FH.store.all('templates'), s: await FH.store.all('assets') });
+const counts = async () => { const e = await everything(); return [e.a.length, e.t.length, e.s.length]; };
+async function backupOfOne() {
+  await freshStore();
+  const id = FH.newId(); await FH.store.put('assets', { id, blob: await solidBlob(30, 20, '#ff0000') });
+  const a = art([FH.newLayer('image', { assetId: id }), textAt(5, 5)]); a.name = 'Holiday';
+  await FH.store.put('artworks', a);
+  await FH.templates.save(FH.templates.fromArtwork(a, 'Mine'));
+  return { file: await FH.backup.create(), artwork: a, asset: id };
+}
+
+test('backup_round_trip', async () => {
+  const { file, artwork, asset } = await backupOfOne();
+  const size = (await FH.store.get('assets', asset)).blob.size;
+  await freshStore();
+  const added = await FH.backup.load(file);
+  assertEqual([added.artworks, added.templates], [1, 1]);
+  const { a, t, s } = await everything();
+  assertEqual([a[0].name, a[0].width, t[0].name, s.length], ['Holiday', 1920, 'Mine', 1]);
+  assertEqual(a[0].scene.layers[1], artwork.scene.layers[1]);
+  assertEqual([a[0].scene.layers[0].assetId, s[0].blob.size, s[0].blob.type], [s[0].id, size, 'image/png']);
+});
+
+test('load_adds_never_overwrites', async () => {
+  const { file, artwork } = await backupOfOne();
+  await FH.store.put('artworks', { ...artwork, name: 'Changed since' });
+  await FH.backup.load(file); await FH.backup.load(file);
+  assertEqual(await counts(), [3, 3, 3]);
+  const names = (await FH.store.all('artworks')).map(x => x.name).sort();
+  assertEqual(names, ['Changed since', 'Holiday', 'Holiday']);
+});
+
+test('bad_file_changes_nothing', async () => {
+  const { file } = await backupOfOne();
+  const good = JSON.parse(await file.text());
+  const before = await counts();
+  const broken = change => { const copy = structuredClone(good); change(copy); return new Blob([JSON.stringify(copy)]); };
+  const bad = [
+    new Blob(['not json']), new Blob(['null']),
+    broken(d => { d.app = 'other'; }), broken(d => { d.v = 2; }),
+    broken(d => { d.artworks.push({ ...d.artworks[0], scene: { background: '#000000' } }); }),
+    broken(d => { d.assets = []; }),
+    broken(d => { d.assets[0].data = 'https://example.com/a.png'; }),
+    broken(d => { d.templates[0].width = 1e9; }),
+  ];
+  for (const f of bad) {
+    let failed = false;
+    try { await FH.backup.load(f); } catch (e) { failed = true; assert(/backup/i.test(e.message), 'unclear message: ' + e.message); }
+    assert(failed, 'a bad file was accepted: ' + (await f.text()).slice(0, 80));
+    assertEqual(await counts(), before);
+  }
+});
+
+test('export_names_safe_unique', async () => {
+  assertEqual(FH.exportNames(['A', 'a', 'CON', '???']), ['A.png', 'a (2).png', 'CON_.png', null]);
+  assertEqual(FH.fileNames(['???', 'artwork', '']), ['artwork.png', 'artwork (2).png', 'artwork (3).png']);
+});
+
+test('selected_artwork_exports_as_zip', async () => {
+  await freshStore();
+  for (const name of ['One', 'One', 'Two']) { const a = art([], 'banner'); a.name = name; a.updated = name === 'Two' ? 1 : 2; await FH.store.put('artworks', a); }
+  await openGallery();
+  const real = FH.saveBlob, saved = [];
+  FH.saveBlob = (blob, name) => saved.push({ blob, name });
+  try {
+    const button = buttonIn(galleryHost, 'Export selected (.zip)');
+    assert(button.disabled, 'enabled with nothing selected');
+    [...galleryHost.querySelectorAll('.card input[type=checkbox]')].slice(0, 2).forEach(c => c.click());
+    assert(!button.disabled, 'still disabled');
+    button.click();
+    await until(() => saved.length, 'zip');
+    const text = new TextDecoder('latin1').decode(await saved[0].blob.arrayBuffer());
+    assert(text.includes('One.png') && text.includes('One (2).png') && !text.includes('Two.png'), 'wrong files in the zip');
+    assertEqual(saved[0].name, 'figurehead-artwork.zip');
+  } finally { FH.saveBlob = real; }
 });
 
 // ---- runner ----

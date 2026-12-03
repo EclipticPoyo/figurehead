@@ -3,6 +3,7 @@
 
 FH.gallery = (function () {
   let root = null, handlers = null, urls = [];
+  const chosen = new Set(); // ids ticked for export
 
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
   const typeName = t => t[0].toUpperCase() + t.slice(1);
@@ -28,7 +29,9 @@ FH.gallery = (function () {
     const act = (label, fn) => el('button', { textContent: label, onclick: async () => {
       try { await fn(); } catch (e) { alert("Couldn't save: " + FH.store.reason(e)); }
     } });
-    const node = el('div', { className: 'card' },
+    const tick = el('input', { type: 'checkbox', className: 'tick', title: 'Select for export', ariaLabel: 'Select ' + a.name, checked: chosen.has(a.id),
+      onchange: () => { tick.checked ? chosen.add(a.id) : chosen.delete(a.id); syncSelection(); } });
+    const node = el('div', { className: 'card' }, tick,
       el('div', { className: 'shot' }, img),
       el('div', { className: 'name', textContent: a.name }),
       el('div', { className: 'type', textContent: `${typeName(a.type)} · ${a.width}×${a.height}` }),
@@ -54,10 +57,46 @@ FH.gallery = (function () {
     return node;
   }
 
+  let exportButton = null;
+  function syncSelection() { exportButton.disabled = !chosen.size; }
+
+  async function exportSelected() {
+    const items = (await FH.store.all('artworks')).filter(a => chosen.has(a.id)).sort((a, b) => b.updated - a.updated);
+    const names = FH.fileNames(items.map(a => a.name)), files = [];
+    for (const [i, a] of items.entries()) {
+      const png = await FH.exportPng(a, getAsset);
+      files.push({ name: names[i], data: new Uint8Array(await png.arrayBuffer()) });
+    }
+    if (files.length) FH.saveBlob(FH.makeZip(files), 'figurehead-artwork.zip');
+  }
+
+  function toolbar() {
+    const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
+    file.onchange = async () => {
+      const picked = file.files[0];
+      file.value = '';
+      if (!picked) return;
+      try {
+        const added = await FH.backup.load(picked);
+        await refresh();
+        alert(`Added ${added.artworks} artwork and ${added.templates} templates from the backup.`);
+      } catch (e) { alert(e.message.startsWith('Could not load') ? e.message : "Couldn't save: " + FH.store.reason(e)); }
+    };
+    const report = fn => async () => { try { await fn(); } catch (e) { alert(e.message); } };
+    exportButton = el('button', { textContent: 'Export selected (.zip)', onclick: report(exportSelected) });
+    syncSelection();
+    return el('div', { className: 'toolbar' }, exportButton,
+      el('button', { textContent: 'Back up', title: 'Download all artwork and templates as one file', onclick: report(async () => FH.saveBlob(await FH.backup.create(), 'figurehead-backup.json')) }),
+      el('button', { textContent: 'Load backup', title: 'Add the contents of a backup file', onclick: () => file.click() }),
+      file);
+  }
+
   async function refresh() {
     const items = (await FH.store.all('artworks')).sort((a, b) => b.updated - a.updated);
     urls.forEach(URL.revokeObjectURL); urls = [];
     root.innerHTML = '';
+    for (const id of chosen) if (!items.some(a => a.id === id)) chosen.delete(id);
+    root.append(toolbar());
     if (!items.length) {
       root.append(el('div', { className: 'nothing' },
         el('p', { textContent: 'Nothing here yet.' }),

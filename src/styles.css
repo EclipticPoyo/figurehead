@@ -74,3 +74,6 @@ h3{font-size:14px;margin:0 0 10px}
 .choices[data-type=banner] .pick img{width:412px}
 .choices[data-type=custom] .pick img{width:auto;max-width:232px;max-height:200px}
 #toast{white-space:nowrap}
+.toolbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:16px}
+.card{position:relative}
+.tick{position:absolute;top:16px;left:16px;width:18px;height:18px;accent-color:var(--accent);cursor:pointer;z-index:1}
