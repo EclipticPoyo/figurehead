@@ -1,0 +1,56 @@
+<title>Jellyfin Cover Styles</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Playfair+Display:ital,wght@1,700&family=Inter:wght@300;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+body{margin:0;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:#101014;color:#eee;font-family:Inter,system-ui,sans-serif}
+@media(max-width:800px){.row{grid-template-columns:repeat(2,1fr)!important}}
+@media(max-width:480px){.row{grid-template-columns:1fr!important}}
+h1{font-weight:800;margin:0 0 4px} p.s{color:#999;margin:0 0 28px}
+h2{margin:36px 0 12px;font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:#8ab}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tile{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;box-shadow:0 6px 20px #0008}
+.m{background:radial-gradient(circle at 70% 30%,#e8a24a,#6a2b1d 55%,#1a0c10)}
+.s{background:radial-gradient(circle at 30% 40%,#4aa3e8,#1d3a6a 55%,#0a0f1a)}
+.a{background:radial-gradient(circle at 65% 35%,#ff7ab8,#6a1d5a 55%,#150a1a)}
+.u{background:radial-gradient(circle at 40% 60%,#7be88a,#1d6a4a 55%,#0a1a14)}
+.tile .tag{position:absolute;top:8px;right:10px;font-size:10px;opacity:.55}
+/* A */
+.A::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#000d 0%,#0000 60%)}
+.A .t{position:absolute;left:18px;bottom:14px;z-index:2;font:400 44px/1 'Bebas Neue',Impact,sans-serif;letter-spacing:.04em}
+.A .t small{display:block;font:300 11px Inter;letter-spacing:.3em;opacity:.8;margin-bottom:4px}
+/* B */
+.B::after{content:"";position:absolute;inset:0;background:#0007}
+.B .f{position:absolute;inset:10px;border:1px solid #fff9;z-index:2}
+.B .t{position:absolute;inset:0;z-index:3;display:grid;place-items:center;font:600 24px Inter;letter-spacing:.5em;text-indent:.5em;text-transform:uppercase}
+/* C */
+.C::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#000e 0%,#000a 38%,#0000 70%)}
+.C .t{position:absolute;left:18px;top:50%;transform:translateY(-50%);z-index:2;font:italic 700 34px/1 'Playfair Display',Georgia,serif}
+.C .t i{display:block;width:34px;height:3px;background:#fff;margin-top:10px}
+</style>
+<h1>Library cover text styles</h1>
+<p class="s">Gradients stand in for the real images. Which treatment feels right?</p>
+
+<h2>A · Cinematic bottom-left</h2>
+<div class="row">
+<div class="tile m A"><span class="tag">image</span><div class="t"><small>BROWSE</small>MOVIES</div></div>
+<div class="tile s A"><span class="tag">image</span><div class="t"><small>BROWSE</small>SERIES</div></div>
+<div class="tile a A"><span class="tag">image</span><div class="t"><small>BROWSE</small>ANIME</div></div>
+<div class="tile u A"><span class="tag">image</span><div class="t"><small>BROWSE</small>MUSIC</div></div>
+</div>
+
+<h2>B · Framed, centred, dimmed image</h2>
+<div class="row">
+<div class="tile m B"><span class="tag">image</span><div class="f"></div><div class="t">Movies</div></div>
+<div class="tile s B"><span class="tag">image</span><div class="f"></div><div class="t">Series</div></div>
+<div class="tile a B"><span class="tag">image</span><div class="f"></div><div class="t">Anime</div></div>
+<div class="tile u B"><span class="tag">image</span><div class="f"></div><div class="t">Music</div></div>
+</div>
+
+<h2>C · Editorial serif with side scrim</h2>
+<div class="row">
+<div class="tile m C"><span class="tag">image</span><div class="t">Movies<i></i></div></div>
+<div class="tile s C"><span class="tag">image</span><div class="t">Series<i></i></div></div>
+<div class="tile a C"><span class="tag">image</span><div class="t">Anime<i></i></div></div>
+<div class="tile u C"><span class="tag">image</span><div class="t">Music<i></i></div></div>
+</div>
