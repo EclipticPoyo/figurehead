@@ -22,6 +22,10 @@ Make four matching 1920×1080 covers for your Jellyfin libraries (Movies, Series
 
 No build step or install. Download `cover-maker.html` and open it in a browser. The page loads the Anton font from Google Fonts, so it needs an internet connection the first time.
 
+## Licence
+
+[MIT](LICENSE). The Anton and Inter fonts are loaded from Google Fonts under their own open licences.
+
 ## Project files
 
 | File | Purpose |
