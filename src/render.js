@@ -27,3 +27,159 @@ FH.fitImage = function (img) {
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
   return c;
 };
+
+// ---- fonts ----
+const loadedFonts = new Set();
+FH.loadFonts = async function (scene) {
+  const jobs = [];
+  for (const l of scene.layers) {
+    if (l.type !== 'text') continue;
+    const css = `${FH.fontWeight(l.font)} 100px "${l.font}"`;
+    jobs.push(document.fonts.load(css, l.text || 'A').then(faces => {
+      // Fabric caches letter widths; anything measured with the fallback font must be thrown away.
+      if (faces.length && !loadedFonts.has(l.font)) { loadedFonts.add(l.font); fabric.cache.clearFontCache(l.font); }
+    }).catch(() => {}));
+  }
+  await Promise.all(jobs);
+};
+
+// ---- image sources ----
+const sources = new Map();   // assetId -> Promise of a drawable no larger than MAX_SOURCE
+const filtered = new Map();  // assetId + adjustments -> filtered drawable (most recent few)
+
+function decode(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that image.')); };
+    img.src = url;
+  });
+}
+
+// Resolves to null when the asset is missing or unreadable, so the layer behaves like an empty slot.
+FH.source = function (assetId, getAsset) {
+  if (!sources.has(assetId)) {
+    const job = Promise.resolve(getAsset(assetId)).then(blob => blob ? decode(blob).then(FH.fitImage) : null).catch(() => null);
+    sources.set(assetId, job);
+    job.then(src => { if (!src) sources.delete(assetId); });
+  }
+  return sources.get(assetId);
+};
+
+function filtersFor(a) {
+  const f = fabric.filters, list = [];
+  if (a.brightness) list.push(new f.Brightness({ brightness: a.brightness }));
+  if (a.contrast) list.push(new f.Contrast({ contrast: a.contrast }));
+  if (a.saturation) list.push(new f.Saturation({ saturation: a.saturation }));
+  if (a.blur) list.push(new f.Blur({ blur: a.blur }));
+  if (a.tintAmount) list.push(new f.BlendColor({ color: a.tintColor, mode: 'tint', alpha: a.tintAmount }));
+  return list;
+}
+
+function adjusted(assetId, src, adjust) {
+  const list = filtersFor(adjust);
+  if (!list.length) return src;
+  const key = assetId + JSON.stringify(adjust);
+  if (!filtered.has(key)) {
+    const f = new fabric.FabricImage(src);
+    f.filters = list;
+    f.applyFilters();
+    filtered.set(key, f.getElement());
+    if (filtered.size > 8) filtered.delete(filtered.keys().next().value);
+  }
+  return filtered.get(key);
+}
+
+// ---- layers to Fabric objects ----
+const centred = l => ({ left: l.x, top: l.y, originX: 'center', originY: 'center' });
+
+FH.textProps = function (l) {
+  const fill = l.fill.c2
+    ? new fabric.Gradient({ type: 'linear', gradientUnits: 'percentage', coords: { x1: 0, y1: 0, x2: 0, y2: 1 }, colorStops: [{ offset: 0, color: l.fill.c1 }, { offset: 1, color: l.fill.c2 }] })
+    : l.fill.c1;
+  return {
+    ...centred(l), fontFamily: l.font, fontWeight: FH.fontWeight(l.font), fontSize: l.size,
+    charSpacing: l.size ? l.spacing / l.size * 1000 : 0, textAlign: 'center', fill,
+    stroke: l.outline.width > 0 ? l.outline.color : null, strokeWidth: l.outline.width > 0 ? l.outline.width * 2 : 0,
+    paintFirst: 'stroke', strokeLineJoin: 'round',
+    shadow: l.shadow.on ? new fabric.Shadow({ color: l.shadow.color, blur: l.shadow.blur, offsetX: l.shadow.dx, offsetY: l.shadow.dy }) : null,
+    glow: { ...l.glow },
+  };
+};
+
+function fadeObject(l) {
+  const n = parseInt(l.color.slice(1), 16), rgb = `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`;
+  return new fabric.Rect({
+    ...centred(l), width: l.w, height: l.h, strokeWidth: 0,
+    fill: new fabric.Gradient({ type: 'linear', gradientUnits: 'percentage', coords: { x1: 0, y1: 1, x2: 0, y2: 0 }, colorStops: [{ offset: 0, color: `rgba(${rgb},${l.opacity})` }, { offset: 1, color: `rgba(${rgb},0)` }] }),
+  });
+}
+
+// An image slot with nothing in it: shown while editing, left out of exports.
+FH.SlotRect = class extends fabric.Rect {
+  _render(ctx) {
+    super._render(ctx);
+    const size = Math.max(10, Math.min(this.width, this.height) * 0.09);
+    ctx.fillStyle = '#c9c9d6';
+    ctx.font = `${size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Drop an image', 0, 0, this.width * 0.9);
+  }
+};
+
+function slotObject(l) {
+  const line = Math.max(1, Math.min(l.w, l.h) * 0.006);
+  return new FH.SlotRect({ ...centred(l), width: l.w - line, height: l.h - line, strokeWidth: line, stroke: '#8a8a9c', strokeDashArray: [line * 5, line * 4], fill: 'rgba(255,255,255,0.06)' });
+}
+
+// The picture always covers its frame; px and py say which part of the overflow shows.
+function imageObject(l, el) {
+  const iw = el.naturalWidth || el.width, ih = el.naturalHeight || el.height;
+  const scale = Math.max(l.w / iw, l.h / ih) * Math.max(1, l.zoom);
+  const w = l.w / scale, h = l.h / scale;
+  const img = new fabric.FabricImage(el, { ...centred(l), strokeWidth: 0 });
+  img.set({ width: w, height: h, cropX: (iw - w) * l.px, cropY: (ih - h) * l.py, scaleX: scale, scaleY: scale });
+  return img;
+}
+
+FH.makeObject = async function (layer, getAsset, forExport) {
+  let obj;
+  if (layer.type === 'text') obj = new FH.GlowText(layer.text, FH.textProps(layer));
+  else if (layer.type === 'fade') obj = fadeObject(layer);
+  else {
+    const src = layer.assetId ? await FH.source(layer.assetId, getAsset) : null;
+    if (src) obj = imageObject(layer, adjusted(layer.assetId, src, layer.adjust));
+    else if (forExport) return null;
+    else obj = slotObject(layer);
+  }
+  obj.set({ visible: !layer.hidden, selectable: !layer.locked, evented: !layer.locked && !layer.hidden });
+  obj.layerId = layer.id;
+  return obj;
+};
+
+// The one renderer: the on-screen editor, thumbnails and the PNG export all come through here.
+const latest = new WeakMap();
+FH.render = async function (canvas, scene, width, height, getAsset, { forExport = false } = {}) {
+  const ticket = (latest.get(canvas) || 0) + 1;
+  latest.set(canvas, ticket);
+  await FH.loadFonts(scene);
+  const objects = await Promise.all(scene.layers.map(l => FH.makeObject(l, getAsset, forExport)));
+  if (latest.get(canvas) !== ticket || canvas.disposed) return false; // a newer render has started
+  canvas.remove(...canvas.getObjects());
+  canvas.backgroundColor = scene.background;
+  const present = objects.filter(Boolean);
+  if (present.length) canvas.add(...present);
+  canvas.renderAll();
+  return true;
+};
+
+FH.exportPng = async function (artwork, getAsset) {
+  const { width, height } = artwork;
+  const canvas = new fabric.StaticCanvas(document.createElement('canvas'), { width, height, enableRetinaScaling: false, renderOnAddRemove: false });
+  try {
+    await FH.render(canvas, artwork.scene, width, height, getAsset, { forExport: true });
+    const out = canvas.toCanvasElement(1);
+    return await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('Could not create the PNG.')), 'image/png'));
+  } finally {
+    await canvas.dispose();
+  }
+};

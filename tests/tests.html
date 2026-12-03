@@ -1,6 +1,9 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Figurehead tests</title></head><body>
+<html lang="en"><head><meta charset="utf-8"><title>Figurehead tests</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Cinzel:wght@700&family=Inter:wght@600&family=League+Gothic&family=Montserrat:wght@800&family=Oswald:wght@600&family=Playfair+Display:wght@800&family=Poppins:wght@700&family=Russo+One&display=swap" rel="stylesheet">
+</head><body>
 <script src="../lib/fabric.min.js"></script>
+<script src="../src/model.js"></script>
 <script src="../src/render.js"></script>
 <script>
 'use strict';
@@ -94,6 +97,55 @@ test('export_not_tainted', async () => {
   cv.add(new fabric.FabricImage(img, { left: 50, top: 50 })); cv.renderAll();
   const out = await toBlob(cv.toCanvasElement(1));
   assert(out.size > 0, 'empty export');
+});
+
+// ---- model, renderer, export ----
+const noAsset = async () => undefined;
+const art = (layers, type = 'cover', size) => { const a = FH.newArtwork(type, size); a.scene.layers = layers; return a; };
+const exportImage = async (a, getAsset = noAsset) => blobImage(await FH.exportPng(a, getAsset));
+const imagePixels = img => { const c = makeCanvas(img.naturalWidth, img.naturalHeight); c.getContext('2d').drawImage(img, 0, 0); return pixels(c); };
+const sameData = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+// Must stay the first test that uses Anton: it checks an export made before the font has loaded.
+test('export_waits_for_font', async () => {
+  const text = font => art([FH.newLayer('text', { text: 'WAVEFORM', x: 400, y: 150, size: 150, font })], 'custom', { w: 800, h: 300 });
+  const first = imagePixels(await exportImage(text('Anton')));
+  await document.fonts.load('400 150px Anton');
+  assert(document.fonts.check('400 150px Anton'), 'Anton unavailable (needs network)');
+  assert(sameData(first, imagePixels(await exportImage(text('Anton')))), 'first export did not use the loaded font');
+  assert(!sameData(first, imagePixels(await exportImage(text('NoSuchFont')))), 'export used the fallback font');
+});
+
+test('types_have_spec_sizes', async () => {
+  const size = t => { const a = FH.newArtwork(t); return [a.width, a.height]; };
+  assertEqual([size('cover'), size('poster'), size('banner')], [[1920, 1080], [1000, 1500], [1000, 185]]);
+});
+
+test('custom_size_clamped', async () => {
+  const a = FH.newArtwork('custom', { w: 5, h: 90000 });
+  assertEqual([a.width, a.height], [16, 8000]);
+});
+
+test('invalid_scene_rejected', async () => {
+  assert(FH.validScene({ background: '#000000', layers: [FH.newLayer('text'), FH.newLayer('image'), FH.newLayer('fade')] }), 'a good scene was rejected');
+  assert(!FH.validScene(null), 'null');
+  assert(!FH.validScene({}), '{}');
+  assert(!FH.validScene({ background: '#000000', layers: [{ ...FH.newLayer('text'), type: 'video' }] }), 'unknown type');
+  assert(!FH.validScene({ background: '#000000', layers: [{ ...FH.newLayer('text'), fill: null }] }), 'missing field');
+});
+
+test('export_has_artwork_size', async () => {
+  for (const type of ['cover', 'poster', 'banner']) {
+    const img = await exportImage(art([], type));
+    assertEqual([img.naturalWidth, img.naturalHeight], [FH.TYPES[type].w, FH.TYPES[type].h]);
+  }
+});
+
+test('hidden_layer_not_exported', async () => {
+  const fade = hidden => art([FH.newLayer('fade', { x: 50, y: 50, w: 100, h: 100, color: '#ff0000', opacity: 1, hidden })], 'custom', { w: 100, h: 100 });
+  const bottomRed = async a => imagePixels(await exportImage(a))[(99 * 100 + 50) * 4];
+  assert(await bottomRed(fade(false)) > 200, 'visible layer missing');
+  assert(await bottomRed(fade(true)) < 60, 'hidden layer was exported');
 });
 
 // ---- runner ----
