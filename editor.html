@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Figurehead</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Cinzel:wght@700&family=Inter:wght@300;600;800&family=League+Gothic&family=Montserrat:wght@800&family=Oswald:wght@600&family=Playfair+Display:wght@800&family=Poppins:wght@700&family=Russo+One&display=swap" rel="stylesheet">
+<link href="src/styles.css" rel="stylesheet">
+</head><body>
+<header>
+  <b>Figurehead</b>
+  <div class="editorbar" id="editorBar">
+    <input type="text" id="artName" maxlength="60" aria-label="Artwork name">
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="export" class="primary">Export PNG</button>
+  </div>
+</header>
+<main id="editorView">
+  <aside id="left">
+    <div class="add"><button id="addText">+ Text</button></div>
+    <h4>LAYERS</h4>
+    <div id="layers"></div>
+  </aside>
+  <section id="stageWrap"><div id="stage"></div><p class="hint">Double-click text to type &middot; drag corners to resize</p></section>
+  <aside id="right"></aside>
+</main>
+<script src="lib/fabric.min.js"></script>
+<script src="src/model.js"></script>
+<script src="src/render.js"></script>
+<script src="src/backup.js"></script>
+<script src="src/editor.js"></script>
+<script src="src/panel.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+FH.editor.mount({ stage: $('stage'), layers: $('layers') });
+FH.panel.mount($('right'));
+FH.editor.onHistory(() => { $('undo').disabled = !FH.editor.canUndo(); $('redo').disabled = !FH.editor.canRedo(); });
+$('undo').onclick = () => FH.editor.undo();
+$('redo').onclick = () => FH.editor.redo();
+$('addText').onclick = () => {
+  const a = FH.editor.artwork();
+  const layer = FH.newLayer('text', { x: a.width / 2, y: a.height / 2, size: Math.round(Math.min(a.width / 8, a.height * 0.5)) });
+  FH.editor.add(layer);
+  FH.editor.startTyping(layer.id);
+};
+$('artName').oninput = e => { FH.editor.artwork().name = e.target.value; };
+$('export').onclick = async () => {
+  const a = FH.editor.artwork();
+  FH.saveBlob(await FH.exportPng(a, FH.editor.getAsset), (a.name.replace(/[<>:"/\|?*]/g, '').trim() || 'artwork') + '.png');
+};
+const first = FH.newArtwork('cover');
+$('artName').value = first.name;
+FH.editor.open(first, async () => undefined);
+</script>
+</body></html>

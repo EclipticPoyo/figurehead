@@ -1,0 +1,323 @@
+// Selection, direct manipulation, the layer list and undo. The scene model is the truth; Fabric only draws it.
+'use strict';
+
+FH.editor = (function () {
+  const SNAP_PX = 12, HISTORY = 100, PADDING = 0;
+  let els = null, canvas = null, artwork = null, getAsset = null;
+  let selected = null, menu = null;
+  let undoStack = [], redoStack = [], pending = null; // pending = scene as it was before an uncommitted change
+  let rendering = Promise.resolve(), queued = false, guides = {};
+  const changeFns = [], selectFns = [], historyFns = [];
+
+  const layers = () => artwork.scene.layers;
+  const find = id => layers().find(l => l.id === id) || null;
+  const objectFor = id => canvas.getObjects().find(o => o.layerId === id);
+  const emit = (fns, arg) => fns.forEach(fn => fn(arg));
+
+  // ---- history ----
+  const snapshot = () => JSON.stringify(artwork.scene);
+  function commit() {
+    if (pending !== null && pending !== snapshot()) {
+      undoStack.push(pending);
+      if (undoStack.length > HISTORY) undoStack.shift();
+      redoStack = [];
+    }
+    pending = null;
+    emit(historyFns);
+  }
+
+  // Every model change goes through here. record:false holds the undo step open (sliders, typing).
+  function change(mutate, { record = true, render = true, panel = true } = {}) {
+    if (pending === null) pending = snapshot();
+    mutate();
+    if (record) commit();
+    if (selected && !find(selected)) selected = null;
+    if (render) draw();
+    list();
+    if (panel) emit(selectFns, find(selected));
+    emit(changeFns);
+  }
+
+  function travel(from, to) {
+    commit();
+    if (!from.length) return;
+    to.push(snapshot());
+    artwork.scene = JSON.parse(from.pop());
+    if (selected && !find(selected)) selected = null;
+    draw(); list(); emit(selectFns, find(selected)); emit(changeFns); emit(historyFns);
+  }
+
+  // ---- drawing ----
+  function draw() {
+    if (queued) return rendering;
+    queued = true;
+    rendering = rendering.then(async () => {
+      queued = false;
+      const active = canvas.getActiveObject();
+      if (active && active.isEditing) return; // re-creating the object would end the typing
+      await FH.render(canvas, artwork.scene, artwork.width, artwork.height, getAsset);
+      applySelection();
+      if (!dragged) list(); // thumbnails again, now that fonts and pictures have loaded
+    }).catch(e => console.error(e));
+    return rendering;
+  }
+
+  function applySelection() {
+    for (const o of canvas.getObjects()) {
+      const l = find(o.layerId);
+      o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#7c6cff', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true });
+      o.setControlsVisibility({ mtr: false });
+      if (l && l.type === 'text') o.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
+    }
+    const obj = selected && objectFor(selected);
+    if (obj && obj.selectable && obj.visible) canvas.setActiveObject(obj);
+    else canvas.discardActiveObject();
+    canvas.requestRenderAll();
+  }
+
+  function fit() {
+    if (!artwork) return;
+    const w = els.stage.clientWidth - PADDING, h = els.stage.clientHeight - PADDING;
+    if (w <= 0 || h <= 0) return;
+    const k = Math.min(w / artwork.width, h / artwork.height);
+    canvas.setDimensions({ width: Math.floor(artwork.width * k), height: Math.floor(artwork.height * k) });
+    canvas.setZoom(k);
+    canvas.requestRenderAll();
+  }
+
+  // ---- selection and layer operations ----
+  function select(id) {
+    if (id === selected) return;
+    commit();
+    selected = id && find(id) ? id : null;
+    applySelection(); list(); emit(selectFns, find(selected));
+  }
+
+  function add(layer, index = layers().length) {
+    change(() => { layers().splice(index, 0, layer); selected = layer.id; });
+  }
+  function update(id, patch, opts = {}) {
+    const i = layers().findIndex(l => l.id === id);
+    if (i < 0) return;
+    change(() => { layers()[i] = FH.merge(layers()[i], patch); }, opts);
+  }
+  function remove(id) {
+    if (!find(id)) return;
+    change(() => { artwork.scene.layers = layers().filter(l => l.id !== id); });
+  }
+  function reorder(id, toIndex) {
+    const from = layers().findIndex(l => l.id === id);
+    if (from < 0) return;
+    change(() => {
+      const [l] = layers().splice(from, 1);
+      layers().splice(Math.max(0, Math.min(layers().length, toIndex)), 0, l);
+    });
+  }
+  function duplicate(id) {
+    const l = find(id);
+    if (!l) return;
+    add({ ...structuredClone(l), id: FH.newId(), x: l.x + 24, y: l.y + 24, locked: false }, layers().indexOf(l) + 1);
+  }
+
+  // ---- canvas events ----
+  function moving(obj) {
+    const t = SNAP_PX / canvas.getZoom(), cx = artwork.width / 2, cy = artwork.height / 2;
+    guides = { x: Math.abs(obj.left - cx) <= t, y: Math.abs(obj.top - cy) <= t };
+    if (guides.x) obj.set('left', cx);
+    if (guides.y) obj.set('top', cy);
+    if (guides.x || guides.y) obj.setCoords();
+  }
+
+  // Turns what Fabric did to an object back into model values.
+  function modified(obj) {
+    guides = {};
+    const l = find(obj.layerId);
+    if (!l) return;
+    const patch = { x: obj.left, y: obj.top };
+    const sx = Math.abs(obj.scaleX), sy = Math.abs(obj.scaleY);
+    if (l.type === 'text') {
+      if (sx !== 1) Object.assign(patch, { size: Math.max(4, Math.round(l.size * sx)), spacing: l.spacing * sx });
+    } else if (l.type === 'fade' || !l.assetId) {
+      if (sx !== 1 || sy !== 1) Object.assign(patch, { w: Math.max(4, l.w * sx), h: Math.max(4, l.h * sy) });
+    }
+    update(l.id, patch);
+  }
+
+  function drawGuides() {
+    if (!guides.x && !guides.y) return;
+    const ctx = canvas.getContext(), r = canvas.getRetinaScaling(), w = canvas.getWidth(), h = canvas.getHeight();
+    ctx.save();
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (guides.x) { ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); }
+    if (guides.y) { ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function showMenu(e, id) {
+    hideMenu();
+    select(id);
+    menu = document.createElement('div');
+    menu.className = 'menu';
+    const item = (label, fn) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = () => { hideMenu(); fn(); };
+      menu.appendChild(b);
+    };
+    item('Bring to front', () => reorder(id, layers().length));
+    item('Send to back', () => reorder(id, 0));
+    item('Duplicate', () => duplicate(id));
+    item('Delete', () => remove(id));
+    document.body.appendChild(menu);
+    menu.style.left = Math.min(e.clientX, innerWidth - menu.offsetWidth - 4) + 'px';
+    menu.style.top = Math.min(e.clientY, innerHeight - menu.offsetHeight - 4) + 'px';
+  }
+  function hideMenu() { if (menu) menu.remove(); menu = null; }
+
+  // ---- keyboard ----
+  const isTyping = el => el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+    || (el.tagName === 'INPUT' && !['range', 'color', 'checkbox', 'button'].includes(el.type)));
+
+  function onKey(e) {
+    if (!artwork || !els.stage.offsetParent || isTyping(e.target)) return;
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? travel(redoStack, undoStack) : travel(undoStack, redoStack); return; }
+    if (mod && k === 'y') { e.preventDefault(); travel(redoStack, undoStack); return; }
+    if (e.key === 'Escape') { hideMenu(); return; }
+    const l = find(selected);
+    if (!l || l.locked || mod) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(l.id); return; }
+    if (e.target.tagName === 'INPUT') return; // arrows move a focused slider
+    const step = e.shiftKey ? 10 : 1;
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (d) { e.preventDefault(); update(l.id, { x: l.x + d[0], y: l.y + d[1] }); }
+  }
+
+  // ---- layer list ----
+  function thumb(l) {
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 54;
+    const x = c.getContext('2d');
+    if (l.type === 'text') {
+      x.font = `${FH.fontWeight(l.font)} 26px "${l.font}"`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = l.fill.c1; x.fillText(l.text.split('\n')[0], 48, 28, 90);
+    } else if (l.type === 'fade') {
+      const g = x.createLinearGradient(0, 54, 0, 0); g.addColorStop(0, l.color); g.addColorStop(1, 'rgba(128,128,128,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 96, 54);
+    } else if (l.assetId) {
+      FH.source(l.assetId, getAsset).then(src => {
+        if (!src) return;
+        const k = Math.max(96 / src.width, 54 / src.height);
+        x.drawImage(src, (96 - src.width * k) / 2, (54 - src.height * k) / 2, src.width * k, src.height * k);
+      });
+    } else {
+      x.strokeStyle = '#8a8a9c'; x.setLineDash([6, 4]); x.strokeRect(8, 8, 80, 38);
+    }
+    return c;
+  }
+
+  let dragged = null;
+  function list() {
+    const box = els.layers;
+    box.innerHTML = '';
+    [...layers()].reverse().forEach(l => {
+      const row = document.createElement('div');
+      row.className = 'layer' + (l.id === selected ? ' on' : '') + (l.hidden ? ' off' : '');
+      row.draggable = true; row.dataset.id = l.id;
+      const name = document.createElement('span');
+      name.textContent = l.type === 'text' ? l.text || 'Text' : l.name;
+      row.append(thumb(l), name);
+      const button = (label, title, fn) => {
+        const b = document.createElement('button');
+        b.textContent = label; b.title = title;
+        b.onclick = e => { e.stopPropagation(); fn(); };
+        row.appendChild(b);
+      };
+      button(l.hidden ? 'Show' : 'Hide', l.hidden ? 'Show layer' : 'Hide layer', () => update(l.id, { hidden: !l.hidden }));
+      button(l.locked ? 'Unlock' : 'Lock', l.locked ? 'Unlock layer' : 'Lock layer', () => update(l.id, { locked: !l.locked }));
+      button('✕', 'Delete layer', () => remove(l.id));
+      row.onclick = () => select(l.id);
+      row.ondragstart = e => { dragged = l.id; e.dataTransfer.setData('text/plain', ''); };
+      row.ondragover = e => { if (dragged) e.preventDefault(); };
+      row.ondrop = e => {
+        if (!dragged) return;
+        e.preventDefault(); e.stopPropagation();
+        reorder(dragged, layers().findIndex(x => x.id === l.id));
+        dragged = null;
+      };
+      row.ondragend = () => { dragged = null; };
+      box.appendChild(row);
+    });
+  }
+
+  function mount(elements) {
+    els = elements;
+    const el = document.createElement('canvas');
+    els.stage.appendChild(el);
+    canvas = new fabric.Canvas(el, { preserveObjectStacking: true, selection: false, fireRightClick: true, stopContextMenu: true });
+    canvas.wrapperEl.classList.add('artboard');
+    canvas.on('object:moving', e => moving(e.target));
+    canvas.on('object:modified', e => modified(e.target));
+    canvas.on('after:render', drawGuides);
+    canvas.on('mouse:up', () => { if (guides.x || guides.y) { guides = {}; canvas.requestRenderAll(); } });
+    // Events without a pointer event come from our own redraws and are ignored.
+    canvas.on('selection:created', e => { if (e.e) select(e.selected[0].layerId); });
+    canvas.on('selection:updated', e => { if (e.e) select(e.selected[0].layerId); });
+    canvas.on('selection:cleared', e => { if (e.e) select(null); });
+    canvas.on('mouse:down', e => {
+      hideMenu();
+      if (e.e.button === 2 && e.target) showMenu(e.e, e.target.layerId);
+    });
+    canvas.on('text:changed', e => update(e.target.layerId, { text: e.target.text }, { record: false, render: false }));
+    canvas.on('text:editing:exited', e => {
+      if (!find(e.target.layerId)) return;
+      commit(); draw();
+    });
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) hideMenu(); });
+    new ResizeObserver(fit).observe(els.stage);
+  }
+
+  function open(next, assets) {
+    hideMenu();
+    const active = canvas.getActiveObject();
+    if (active && active.isEditing) active.exitEditing();
+    artwork = next; getAsset = assets;
+    selected = null; undoStack = []; redoStack = []; pending = null; guides = {};
+    canvas.discardActiveObject();
+    canvas.remove(...canvas.getObjects());
+    fit(); list(); emit(selectFns, null); emit(historyFns);
+    return draw();
+  }
+
+  function startTyping(id) {
+    return draw().then(() => {
+      const obj = objectFor(id);
+      if (!obj || !obj.enterEditing || !obj.selectable) return;
+      canvas.setActiveObject(obj);
+      obj.enterEditing(); obj.selectAll();
+      canvas.requestRenderAll();
+    });
+  }
+
+  return {
+    mount, open, select, add, update, remove, reorder, duplicate, startTyping, commit,
+    close: () => { commit(); artwork = null; },
+    artwork: () => artwork,
+    scene: () => artwork.scene,
+    canvas: () => canvas,
+    selected: () => (artwork ? find(selected) : null),
+    ready: () => rendering,
+    undo: () => travel(undoStack, redoStack),
+    redo: () => travel(redoStack, undoStack),
+    canUndo: () => undoStack.length > 0,
+    canRedo: () => redoStack.length > 0,
+    onChange: fn => changeFns.push(fn),
+    onSelect: fn => selectFns.push(fn),
+    onHistory: fn => historyFns.push(fn),
+    getAsset: id => getAsset(id),
+  };
+})();

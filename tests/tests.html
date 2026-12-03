@@ -5,6 +5,8 @@
 <script src="../lib/fabric.min.js"></script>
 <script src="../src/model.js"></script>
 <script src="../src/render.js"></script>
+<script src="../src/editor.js"></script>
+<script src="../src/panel.js"></script>
 <script>
 'use strict';
 const tests = [];
@@ -146,6 +148,128 @@ test('hidden_layer_not_exported', async () => {
   const bottomRed = async a => imagePixels(await exportImage(a))[(99 * 100 + 50) * 4];
   assert(await bottomRed(fade(false)) > 200, 'visible layer missing');
   assert(await bottomRed(fade(true)) < 60, 'hidden layer was exported');
+});
+
+// ---- editor ----
+let host;
+async function openEditor(type = 'cover', layers = [], size, getAsset = noAsset) {
+  if (!host) {
+    host = document.createElement('div');
+    host.innerHTML = '<div id="tStage" style="position:relative;width:800px;height:500px"></div><div id="tLayers"></div><div id="tSettings"></div>';
+    document.body.appendChild(host);
+    FH.editor.mount({ stage: host.querySelector('#tStage'), layers: host.querySelector('#tLayers') });
+    FH.panel.mount(host.querySelector('#tSettings'));
+  }
+  const a = art(layers, type, size);
+  await FH.editor.open(a, getAsset);
+  return a;
+}
+const E = () => FH.editor;
+const layerById = id => E().scene().layers.find(l => l.id === id);
+const objectFor = id => E().canvas().getObjects().find(o => o.layerId === id);
+const key = (k, opts = {}, target = document.body) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...opts }));
+const textAt = (x, y) => FH.newLayer('text', { x, y, text: 'HI' });
+async function dragTo(id, x, y, steps = 3) {
+  const obj = objectFor(id);
+  for (let i = 1; i <= steps; i++) {
+    obj.set({ left: x + (steps - i) * 40, top: y + (steps - i) * 40 });
+    E().canvas().fire('object:moving', { target: obj });
+  }
+  E().canvas().fire('object:modified', { target: obj });
+  await E().ready();
+}
+
+test('add_update_remove', async () => {
+  await openEditor();
+  const l = textAt(300, 300);
+  E().add(l); await E().ready();
+  assertEqual(E().scene().layers.length, 1);
+  E().update(l.id, { text: 'Movies', fill: { c1: '#ff0000' } }); await E().ready();
+  assertEqual([layerById(l.id).text, layerById(l.id).fill], ['Movies', { c1: '#ff0000', c2: null }]);
+  assertEqual(objectFor(l.id).text, 'Movies');
+  E().remove(l.id); await E().ready();
+  assertEqual([E().scene().layers.length, E().canvas().getObjects().length], [0, 0]);
+});
+
+test('undo_redo_restores', async () => {
+  await openEditor();
+  const l = textAt(300, 300);
+  E().add(l);
+  E().update(l.id, { x: 500, y: 600 });
+  E().undo(); E().undo();
+  assertEqual(E().scene().layers, []);
+  E().redo(); E().redo(); await E().ready();
+  assertEqual([layerById(l.id).x, layerById(l.id).y], [500, 600]);
+  assertEqual(objectFor(l.id).left, 500);
+});
+
+test('drag_is_one_undo_step', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  await dragTo(l.id, 700, 800, 5);
+  assertEqual([layerById(l.id).x, layerById(l.id).y], [700, 800]);
+  E().undo();
+  assertEqual([layerById(l.id).x, layerById(l.id).y], [300, 300]);
+  assert(!E().canUndo(), 'a drag recorded more than one step');
+});
+
+test('snap_to_centre', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  const zoom = E().canvas().getZoom();
+  await dragTo(l.id, 960 + 11 / zoom, 540 - 11 / zoom, 1);
+  assertEqual([layerById(l.id).x, layerById(l.id).y], [960, 540]);
+  await dragTo(l.id, 960 + 20 / zoom, 300, 1);
+  assert(layerById(l.id).x !== 960, 'snapped from too far away');
+});
+
+test('nudge', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id); await E().ready();
+  key('ArrowRight'); key('ArrowDown', { shiftKey: true });
+  assertEqual([layerById(l.id).x, layerById(l.id).y], [301, 310]);
+});
+
+test('delete_key_ignored_while_typing', async () => {
+  const l = textAt(300, 300);
+  await openEditor('cover', [l]);
+  E().select(l.id); await E().ready();
+  const box = document.createElement('input'); box.type = 'text'; host.appendChild(box);
+  key('Delete', {}, box); key('Backspace', {}, box);
+  box.remove();
+  assertEqual(E().scene().layers.length, 1);
+  key('Delete');
+  assertEqual(E().scene().layers.length, 0);
+});
+
+test('locked_layer_not_selectable_on_canvas', async () => {
+  const l = { ...textAt(300, 300), locked: true };
+  await openEditor('cover', [l]);
+  E().select(l.id); await E().ready();
+  assertEqual([objectFor(l.id).selectable, objectFor(l.id).evented, !!E().canvas().getActiveObject()], [false, false, false]);
+  key('ArrowRight'); key('Delete');
+  assertEqual([E().scene().layers.length, layerById(l.id).x], [1, 300]);
+});
+
+test('reorder_and_duplicate', async () => {
+  const a = textAt(100, 100), b = textAt(200, 200);
+  await openEditor('cover', [a, b]);
+  E().reorder(a.id, 1); await E().ready();
+  assertEqual(E().canvas().getObjects().map(o => o.layerId), [b.id, a.id]);
+  E().duplicate(b.id);
+  assertEqual(E().scene().layers.length, 3);
+  assert(new Set(E().scene().layers.map(x => x.id)).size === 3, 'duplicate kept the same id');
+});
+
+test('fit_any_shape', async () => {
+  for (const type of ['banner', 'poster', 'cover']) {
+    await openEditor(type);
+    const c = E().canvas(), t = FH.TYPES[type];
+    assert(c.getWidth() <= 800 && c.getHeight() <= 500, `${type} does not fit: ${c.getWidth()}×${c.getHeight()}`);
+    assert(Math.abs(c.getWidth() / c.getHeight() - t.w / t.h) < 0.05, `${type} changed shape`);
+    assert(c.getWidth() > 700 || c.getHeight() > 400, `${type} is not filling the stage`);
+  }
 });
 
 // ---- runner ----
