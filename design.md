@@ -1,4 +1,4 @@
-# Jellyfin library cover maker: design (approved 2026-12-02)
+# Jellyfin library cover maker (now Jellyfin Branding Studio): design (approved 2026-12-02)
 
 **Intent:** Four matching 16:9 covers (Movies, Series, Anime, Music) for Jellyfin libraries, each with the user's own image and a title overlay.
 
