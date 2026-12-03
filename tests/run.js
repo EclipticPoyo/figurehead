@@ -20,6 +20,7 @@ function fixtures() {
   const out = {};
   const add = (key, file, read) => { if (fs.existsSync(path.join(root, file))) out[key] = read(path.join(root, file)); };
   add('demo', 'cover-maker.html', f => fs.readFileSync(f, 'utf8'));
+  add('editor', 'editor.html', f => fs.readFileSync(f, 'utf8'));
   add('helm', 'examples/helm-wheel-1024.png', f => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'));
   return out;
 }

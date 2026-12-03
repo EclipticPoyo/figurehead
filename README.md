@@ -4,7 +4,7 @@ A tool to design artwork for your media server.
 
 **[Open the app](https://eclipticpoyo.github.io/figurehead/)**
 
-Make library covers, posters and banners from your own pictures and words, and a server branding set from one logo. Everything runs in your browser, and your images never leave your computer.
+Make library covers, posters and banners from your own pictures and words, and a server branding set from one logo. Everything runs in your browser, and your images stay on your computer unless you send a cover to your own Jellyfin server.
 
 ![Four example library covers: Movies, Series, Anime and Music](examples/covers-grid.jpg)
 
@@ -50,6 +50,19 @@ A set is several covers sharing one design.
 The title words, the picture and its zoom and position belong to the cover you are on. Everything else (fonts, colours, fades, layout) applies to all of them. A title too long for its cover shrinks to fit.
 
 The strip also adds, renames, reorders and removes covers. **Detach** turns one into a separate artwork. **Export set** downloads a zip with one file per cover.
+
+## Send to Jellyfin
+
+Covers that are 16:9 (the Cover and Thumbnail sizes) can go straight to your libraries. This is in the editor, in a downloaded copy for now.
+
+1. Press **Send to Jellyfin** and enter your server address. It must start with `https://`.
+2. In Jellyfin, open your user menu → **Quick Connect** and enter the code shown. Quick Connect must be enabled, and the account must be an administrator.
+3. Pick a library for each cover. Names that match are picked for you.
+4. Press **Send**. This replaces the covers on your server, and the old ones are not kept.
+
+Your browser may ask to let the page access devices on your local network; allow it.
+
+**What it can access:** Jellyfin has no covers-only permission, so while you are signed in the page has full administrator access. Figurehead signs out after sending, when you close the screen, and after 5 minutes without activity. No password or API key is typed in, and only the server address is remembered. If the browser closes unexpectedly, or sign-out fails, remove **Figurehead** under Dashboard → Devices.
 
 ## Your work
 

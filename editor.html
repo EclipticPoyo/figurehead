@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src https: blob: data:; object-src 'none'; base-uri 'none'">
 <title>Figurehead</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Cinzel:wght@700&family=Inter:wght@300;600;800&family=League+Gothic&family=Montserrat:wght@800&family=Oswald:wght@600&family=Playfair+Display:wght@800&family=Poppins:wght@700&family=Russo+One&display=swap" rel="stylesheet">
@@ -19,6 +20,7 @@
     <select id="format"></select>
     <button id="export" class="primary" data-icon="download"><span id="exportLabel">Export</span></button>
     <button id="exportSet" class="primary" data-icon="download" hidden>Export set</button>
+    <button id="send" data-icon="send" title="Send to Jellyfin" aria-label="Send to Jellyfin" hidden><span>Send to Jellyfin</span></button>
   </div>
   <button id="mode" class="ghost" title="Light or dark" aria-label="Light or dark"><span class="dark-only" data-icon="sun"></span><span class="light-only" data-icon="moon"></span></button>
 </header>

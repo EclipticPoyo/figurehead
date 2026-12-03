@@ -55,6 +55,7 @@ nav #tabNew:hover:not(:disabled){background:var(--accent-hover);border-color:var
 #status.bad{color:var(--bad)}
 #mode{margin-left:auto}
 .editorbar:not([hidden])+#mode{margin-left:0}
+@media(max-width:1500px){#send span{display:none}}
 #warning{margin:8px 10px 0;padding:9px 14px;border-radius:var(--r);background:#4a3512;color:#ffd58a}
 
 /* ---- editor ---- */
