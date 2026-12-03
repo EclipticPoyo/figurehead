@@ -307,7 +307,6 @@ FH.panel = (function () {
 
   function image() {
     heading('Image');
-    if (!current.assetId) { add(el('p', { className: 'empty', textContent: 'Empty slot. Double-click it, or drop a picture on it.' })); slant(); return; }
     row('Zoom', range('zoom', 1, 4, 0.01));
     const panning = FH.editor.panning() === current.id;
     row('Position', el('button', { textContent: panning ? 'Done' : 'Drag picture', className: panning ? 'on' : '', onclick: () => FH.editor.pan(panning ? null : current.id) }));

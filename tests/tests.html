@@ -865,7 +865,7 @@ test('new_screen_custom_size', async () => {
   assertEqual([created.type, created.width, created.height], ['custom', 640, 480]);
 });
 
-test('slot_label_is_in_the_corner_and_not_in_thumbnails', async () => {
+test('slot_label_sits_above_the_middle_and_not_in_thumbnails', async () => {
   const a = art([FH.newLayer('image', { x: 200, y: 150, w: 400, h: 300 })], 'custom', { w: 400, h: 300 });
   const light = (data, w, x0, y0, x1, y1) => {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (data[(y * w + x) * 4] > 150) return true;
@@ -874,7 +874,7 @@ test('slot_label_is_in_the_corner_and_not_in_thumbnails', async () => {
   const cv = new fabric.StaticCanvas(makeCanvas(400, 300), { width: 400, height: 300, enableRetinaScaling: false });
   await FH.render(cv, a.scene, 400, 300, noAsset);
   const screen = pixels(cv.getElement());
-  assert(light(screen, 400, 8, 8, 180, 60), 'no label in the corner');
+  assert(light(screen, 400, 100, 55, 300, 95), 'no label');
   assert(!light(screen, 400, 100, 120, 300, 180), 'label still sits where titles go');
   const thumb = imagePixels(await blobImage(await FH.thumbnail(a, noAsset, 400)));
   assert(!light(thumb, 400, 8, 8, 392, 292), 'thumbnail carries the label');
@@ -882,7 +882,7 @@ test('slot_label_is_in_the_corner_and_not_in_thumbnails', async () => {
 
 // ---- snapping ----
 const boxOf = id => objectFor(id).getBoundingRect();
-const shapeLayer = (x, y, w = 200, h = 100) => FH.newLayer('image', { x, y, w, h }); // an empty slot has an exact box
+const shapeLayer = (x, y, w = 200, h = 100) => FH.newLayer('shape', { x, y, w, h }); // a plain rectangle has an exact box
 async function moveTo(id, x, y, alt = false) {
   const obj = objectFor(id);
   obj.set({ left: x, top: y }); obj.setCoords();
@@ -1434,7 +1434,7 @@ test('box_skips_locked_and_hidden', async () => {
 });
 
 test('drag_on_a_background_draws_a_box_and_a_click_selects_it', async () => {
-  const back = FH.newLayer('image', { x: 960, y: 540, w: 1920, h: 1080 }), a = box(400, 300);
+  const back = FH.newLayer('fade', { x: 960, y: 540, w: 1920, h: 1080 }), a = box(400, 300);
   await openEditor('cover', [back, a]);
   await drag([100, 100], [450, 320]);
   assertEqual(picked(), [a.id]);
@@ -1508,6 +1508,62 @@ test('panel_duplicates_and_deletes_a_selection', async () => {
   assert(!E().selection().includes(a.id) && !E().selection().includes(b.id), 'the copies should be selected');
   buttonIn(settings(), 'Delete').click(); await E().ready();
   assertEqual(E().scene().layers.length, 3);
+});
+
+// ---- empty picture slots are drop areas, not layers ----
+const emptySlot = (o = {}) => FH.newLayer('image', { x: 960, y: 540, w: 1920, h: 1080, ...o });
+const rows = () => [...host.querySelectorAll('#tLayers .layer')].map(r => r.dataset.id);
+const picks = [];
+let watching = false;
+async function slotEditor(layers) {
+  await openEditor('cover', layers);
+  if (!watching) { E().onPick(id => picks.push(id)); watching = true; }
+  picks.length = 0;
+}
+
+test('empty_slot_is_not_listed_or_selectable', async () => {
+  const slot = emptySlot(), a = box(400, 300);
+  await slotEditor([slot, a]);
+  assertEqual(rows(), [a.id]);
+  E().select(slot.id);
+  assertEqual(E().selection(), []);
+  key('a', { ctrlKey: true });
+  assertEqual(picked(), [a.id]);
+  const o = objectFor(slot.id);
+  assertEqual([o.selectable, o.evented, o.visible], [false, false, true]);
+});
+
+test('clicking_an_empty_slot_asks_for_a_picture_even_through_a_fade', async () => {
+  const slot = emptySlot(), fade = FH.newLayer('fade', { x: 960, y: 540, w: 1920, h: 1080 }), a = box(400, 300);
+  await slotEditor([slot, fade, a]);
+  await click([1500, 800]);
+  assertEqual([picks.slice(), E().selection()], [[slot.id], []]);
+  picks.length = 0;
+  await click([400, 300]);
+  assertEqual([picks.slice(), picked()], [[], [a.id]]);
+});
+
+test('dragging_on_an_empty_slot_draws_a_box', async () => {
+  const slot = emptySlot({ x: 600, y: 500, w: 900, h: 700 }), a = box(400, 300);
+  await slotEditor([slot, a]);
+  await drag([900, 700], [450, 320]);
+  assertEqual([picked(), picks.slice(), layerById(slot.id).x], [[a.id], [], 600]);
+});
+
+test('old_hidden_or_locked_slots_stay_usable', async () => {
+  const slot = emptySlot({ hidden: true, locked: true });
+  await slotEditor([slot]);
+  assertEqual(objectFor(slot.id).visible, true);
+  await click([900, 500]);
+  assertEqual(picks.slice(), [slot.id]);
+});
+
+test('a_filled_slot_becomes_a_normal_layer', async () => {
+  const slot = emptySlot();
+  await slotEditor([slot]);
+  await E().addImage(new File([await solidBlob(40, 20, '#804020')], 'pic.png', { type: 'image/png' }), slot.id);
+  await E().ready();
+  assertEqual([rows(), E().selection()], [[slot.id], [slot.id]]);
 });
 
 // ---- defaults are never saved over ----

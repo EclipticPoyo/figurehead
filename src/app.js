@@ -115,8 +115,7 @@
   let pickSlot = null;
   function pickImage(slotId) { pickSlot = slotId; $('file').click(); }
   $('addImage').onclick = () => {
-    const l = FH.editor.selected();
-    pickImage(l && l.type === 'image' && !l.assetId && !l.locked ? l.id : null);
+    pickImage(null); // the first empty slot takes it, if there is one
   };
   $('file').onchange = async () => {
     const f = $('file').files[0]; $('file').value = '';

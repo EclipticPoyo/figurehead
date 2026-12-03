@@ -140,11 +140,11 @@ FH.SlotRect = class extends fabric.Rect {
     FH.slantPath(ctx, this.width, this.height, this.slant);
     this._renderPaintInOrder(ctx);
     if (!this.labelled) return;
-    // In the corner, so it stays clear of titles laid over the slot.
-    const size = Math.max(10, Math.min(this.width, this.height) * 0.07);
+    // High up in the middle, clear of titles laid over the slot. A strip has no room there, so it uses the corner.
+    const size = Math.max(10, Math.min(this.width, this.height) * 0.06), strip = this.width > this.height * 3;
     ctx.fillStyle = '#c9c9d6';
-    ctx.font = `${size}px sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText('Drop an image', size * 0.7 - this.width / 2, size * 0.7 - this.height / 2, this.width * 0.9);
+    ctx.font = `${size}px sans-serif`; ctx.textAlign = strip ? 'left' : 'center'; ctx.textBaseline = strip ? 'top' : 'middle';
+    ctx.fillText('Drop an image or click', strip ? size * 0.7 - this.width / 2 : 0, strip ? size * 0.7 - this.height / 2 : -this.height / 4, this.width * 0.9);
   }
 };
 
@@ -230,7 +230,9 @@ FH.makeObject = async function (layer, getAsset, forExport, labels = true) {
     else if (forExport) return null;
     else obj = slotObject(layer, labels);
   }
-  obj.set({ visible: !layer.hidden, selectable: !layer.locked, evented: !layer.locked && !layer.hidden });
+  // An empty slot is always shown and never picked up; clicks on it are handled by the editor.
+  const slot = FH.isSlot(layer);
+  obj.set({ visible: slot || !layer.hidden, selectable: !slot && !layer.locked, evented: !slot && !layer.locked && !layer.hidden });
   obj.layerId = layer.id;
   return obj;
 };

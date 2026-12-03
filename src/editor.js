@@ -44,7 +44,7 @@ FH.editor = (function () {
   const announce = () => emit(selectFns, picks.length > 1 ? picks.map(find) : only());
   // Layers that have gone are dropped; among several, so are ones that can't be moved.
   function prune() {
-    picks = picks.filter(find);
+    picks = picks.filter(id => find(id) && !FH.isSlot(find(id)));
     if (picks.length > 1) picks = picks.filter(id => { const l = find(id); return !l.locked && !l.hidden; });
   }
 
@@ -136,7 +136,7 @@ FH.editor = (function () {
 
   // ---- selection and layer operations ----
   function selectMany(ids) {
-    let next = [...new Set(ids)].filter(find);
+    let next = [...new Set(ids)].filter(id => find(id) && !FH.isSlot(find(id)));
     if (next.length > 1) next = next.filter(id => { const l = find(id); return !l.locked && !l.hidden; });
     if (next.length === picks.length && next.every(id => picks.includes(id))) return;
     commit();
@@ -148,7 +148,7 @@ FH.editor = (function () {
   const toggle = id => selectMany(picks.includes(id) ? picks.filter(p => p !== id) : [...picks, id]);
 
   function add(layer, index = layers().length) {
-    change(() => { layers().splice(index, 0, layer); picks = [layer.id]; });
+    change(() => { layers().splice(index, 0, layer); picks = FH.isSlot(layer) ? [] : [layer.id]; });
   }
   function update(id, patch, opts = {}) {
     const i = layers().findIndex(l => l.id === id);
@@ -202,7 +202,7 @@ FH.editor = (function () {
     if (artwork !== target) return; // another artwork was opened while the picture loaded
     const picture = { assetId: asset.id, name: file.name || 'Image', zoom: 1, px: 0.5, py: 0.5 };
     // With no slot named, the first empty one takes the picture.
-    const slot = slotId ? find(slotId) : layers().find(l => l.type === 'image' && !l.assetId && !l.locked && !l.hidden);
+    const slot = slotId ? find(slotId) : layers().find(FH.isSlot);
     if (slot && slot.type === 'image') { update(slot.id, picture); picks = []; select(slot.id); return; }
     const { width: W, height: H } = artwork;
     const first = !layers().some(l => l.type === 'image');
@@ -220,7 +220,7 @@ FH.editor = (function () {
 
   // The topmost empty slot under a point, if any.
   const slotAt = point => [...layers()].reverse().find(l => {
-    if (l.type !== 'image' || l.assetId || l.hidden || l.locked) return false;
+    if (!FH.isSlot(l)) return false;
     const p = unturn(point.x - l.x, point.y - l.y, l.angle);
     return Math.abs(p.x) <= l.w / 2 && Math.abs(p.y) <= l.h / 2;
   });
@@ -351,7 +351,7 @@ FH.editor = (function () {
   const isBackground = l => (l.type === 'image' || l.type === 'fade') && !l.angle && (l.w >= artwork.width - 1 || l.h >= artwork.height - 1);
   const topAt = (point, wanted) => [...canvas.getObjects()].reverse().find(o => {
     const l = find(o.layerId);
-    return l && !l.locked && !l.hidden && wanted(l) && o.containsPoint(point);
+    return l && !FH.isSlot(l) && !l.locked && !l.hidden && wanted(l) && o.containsPoint(point);
   });
   // Objects inside a selection measure themselves from its middle, so read their boxes from outside it.
   function boxed(a, b) {
@@ -359,7 +359,7 @@ FH.editor = (function () {
     canvas.discardActiveObject();
     return canvas.getObjects().filter(o => {
       const l = find(o.layerId);
-      if (!l || l.locked || l.hidden || isBackground(l)) return false;
+      if (!l || FH.isSlot(l) || l.locked || l.hidden || isBackground(l)) return false;
       o.setCoords();
       return o.intersectsWithRect(tl, br) || o.isContainedWithinRect(tl, br) || o.containsPoint(tl);
     }).map(o => o.layerId);
@@ -391,7 +391,11 @@ FH.editor = (function () {
       }
       // A click that didn't move: whatever lies under it, background included.
       const hit = topAt(start, () => true);
-      if (add) { if (hit) toggle(hit.layerId); } else select(hit ? hit.layerId : null);
+      if (add) { if (hit) toggle(hit.layerId); return; }
+      // An empty slot takes the click, also through a full-size fade laid over it.
+      const slot = slotAt(start), over = hit && find(hit.layerId);
+      if (slot && (!over || (over.type === 'fade' && isBackground(over)))) { select(null); emit(pickFns, slot.id); return; }
+      select(hit ? hit.layerId : null);
     };
     document.addEventListener('mousemove', move);
     document.addEventListener('mouseup', up);
@@ -508,7 +512,7 @@ FH.editor = (function () {
   function list() {
     const box = els.layers;
     box.innerHTML = '';
-    [...layers()].reverse().forEach(l => {
+    layers().filter(l => !FH.isSlot(l)).reverse().forEach(l => {
       const row = document.createElement('div');
       row.className = 'layer' + (picks.includes(l.id) ? ' on' : '') + (l.hidden ? ' off' : '');
       row.draggable = true; row.dataset.id = l.id;
@@ -573,8 +577,7 @@ FH.editor = (function () {
       if (l && l.type === 'text' && !l.locked && !e.target.isEditing) {
         e.target.enterEditing(); e.target.selectAll(); canvas.requestRenderAll();
       }
-      if (!l || l.type !== 'image') return;
-      if (l.assetId) pan(l.id); else emit(pickFns, l.id);
+      if (l && l.type === 'image') pan(l.id);
     });
     canvas.on('text:changed', e => update(e.target.layerId, { text: e.target.text }, { record: false, render: false }));
     canvas.on('text:editing:exited', e => {

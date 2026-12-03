@@ -11,6 +11,8 @@ FH.FONTS = [
   { name: 'Playfair Display', w: 800 }, { name: 'Cinzel', w: 700 }, { name: 'Russo One', w: 400 }, { name: 'Inter', w: 600 },
 ];
 FH.fontWeight = name => (FH.FONTS.find(f => f.name === name) || { w: 400 }).w;
+// A picture slot with nothing in it is a place to drop a picture, not yet a layer.
+FH.isSlot = l => l.type === 'image' && !l.assetId;
 FH.newId = () => crypto.randomUUID();
 
 // angle: 0 runs left to right, 90 top to bottom.

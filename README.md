@@ -19,7 +19,7 @@ Make library covers, posters and banners from your own pictures and words, and a
    | Banner | 1000×185 |
    | Custom | your own, 16 to 8000 px a side |
 
-2. Drop a picture onto the artwork, or use **+ Image**. Double-click a picture to drag it around inside its frame; side handles crop it.
+2. Drop a picture onto the artwork, click an empty picture area, or use **+ Image**. An empty area is not a layer until it has a picture. Drag a box or Shift-click to select several things and resize them together. Double-click a picture to drag it around inside its frame; side handles crop it.
 3. **+ Text** adds words; double-click to type. Drag to move, drag a corner to resize. Pick a font, a one-click style, or set gradient, outline, shadow and glow yourself. A gradient has up to five colours on a bar (click to add, drag to move), any angle, or spreads from the centre; shapes have the same controls.
 4. **+ Fade** adds a gradient for text to sit on, from the bottom, top, left or right.
 5. **+ Shape** adds a rectangle, ellipse or line. **Slant** tilts the sides of a rectangle or a picture frame.
