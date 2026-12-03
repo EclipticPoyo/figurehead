@@ -86,9 +86,13 @@
 
   $('saveTemplate').onclick = async () => {
     const a = FH.editor.artwork();
-    const name = (prompt('Template name', a.name) || '').trim();
-    if (!name) return;
-    try { await FH.templates.save(FH.templates.fromArtwork(a, name.slice(0, 60))); toast('Template saved. Find it under + New.'); }
+    try {
+      const name = (prompt('Save as a new template named', await FH.templates.freeName(a.name)) || '').trim();
+      if (!name) return;
+      const template = FH.templates.fromArtwork(a, await FH.templates.freeName(name.slice(0, 60)));
+      await FH.templates.save(template);
+      toast(`Saved as "${template.name}". Find it under + New.`);
+    }
     catch (e) { toast("Couldn't save the template: " + FH.store.reason(e)); }
   };
 

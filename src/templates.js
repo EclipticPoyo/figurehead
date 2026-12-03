@@ -85,6 +85,14 @@ FH.templates = (function () {
     return { v: 1, id: FH.newId(), name, type: artwork.type, width: artwork.width, height: artwork.height, scene, builtin: false };
   }
 
+  // A name no template has yet, so a saved one is never mistaken for a default or an earlier save.
+  async function freeName(wanted) {
+    const taken = new Set([...builtin, ...await FH.store.all('templates')].map(t => t.name.toLowerCase()));
+    let name = wanted;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${wanted} ${n}`;
+    return name;
+  }
+
   const save = template => FH.store.put('templates', template);
 
   async function remove(id) {
@@ -92,5 +100,5 @@ FH.templates = (function () {
     await FH.store.del('templates', id);
   }
 
-  return { builtin, list, instantiate, fromArtwork, save, remove };
+  return { builtin, list, instantiate, fromArtwork, freeName, save, remove };
 })();

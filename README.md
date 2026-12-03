@@ -29,7 +29,7 @@ Items snap to the edges, centre and margin of the artwork and to each other; hol
 
 Arrow keys nudge (Shift for bigger steps), right-click reorders and duplicates, Ctrl+Z and Ctrl+Y undo and redo. Pictures larger than 4096 px are scaled to 4096 px.
 
-**Save as template** keeps the layout and styles and empties the picture frames, so the next one matches.
+**Save as template** always makes a new template of your own; the built-in ones never change. It keeps the layout and styles and empties the picture frames, so the next one matches.
 
 ## Your work
 

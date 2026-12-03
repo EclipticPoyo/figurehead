@@ -1297,6 +1297,26 @@ test('stop_colour_direction_and_radial_controls', async () => {
   assertEqual([layerById(l.id).fill.c2, layerById(l.id).fill.stops], [null, []]);
 });
 
+// ---- defaults are never saved over ----
+test('editing_and_saving_leaves_the_default_untouched', async () => {
+  await freshStore();
+  const original = FH.templates.builtin[0], before = JSON.stringify(original);
+  await openEditor();
+  await E().open(FH.templates.instantiate(original), noAsset);
+  const title = E().scene().layers.at(-1);
+  E().update(title.id, { text: 'MINE', fill: { c1: '#ff0000' } }); await E().ready();
+  const mine = FH.templates.fromArtwork(E().artwork(), await FH.templates.freeName('Style A'));
+  await FH.templates.save(mine);
+  assertEqual(JSON.stringify(original), before);
+  assertEqual((await FH.templates.list('cover')).map(t => t.name), ['Style A', 'Centred', 'Neon', 'Style A 2']);
+});
+
+test('a_saved_template_never_takes_an_existing_name', async () => {
+  await freshStore();
+  const save = async name => { const t = FH.templates.fromArtwork(art([]), await FH.templates.freeName(name)); await FH.templates.save(t); return t.name; };
+  assertEqual([await save('Mine'), await save('mine'), await save('Mine'), await save('NEON')], ['Mine', 'mine 2', 'Mine 3', 'NEON 2']);
+});
+
 // ---- runner ----
 (async () => {
   const results = [];
