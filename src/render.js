@@ -4,6 +4,12 @@ window.FH = window.FH || {};
 
 // Fabric allows one shadow per object, so the glow is a first pass drawn with its own shadow.
 FH.GlowText = class extends fabric.IText {
+  // Fabric starts typing on a single click on selected text; here only a double-click does (see editor.js).
+  mouseUpHandler(info) {
+    if (!this.isEditing) this.selected = false;
+    super.mouseUpHandler(info);
+  }
+
   render(ctx) {
     const glow = this.glow;
     if (glow && glow.blur > 0) {

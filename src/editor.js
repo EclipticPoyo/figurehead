@@ -355,6 +355,9 @@ FH.editor = (function () {
     canvas.on('mouse:up', () => { if (panStart) { panStart = null; commit(); } });
     canvas.on('mouse:dblclick', e => {
       const l = e.target && find(e.target.layerId);
+      if (l && l.type === 'text' && !l.locked && !e.target.isEditing) {
+        e.target.enterEditing(); e.target.selectAll(); canvas.requestRenderAll();
+      }
       if (!l || l.type !== 'image') return;
       if (l.assetId) pan(l.id); else emit(pickFns, l.id);
     });

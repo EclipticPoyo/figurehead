@@ -796,6 +796,37 @@ test('outputs_match_demo', async () => {
   frame.remove();
 });
 
+// ---- typing starts on double-click only ----
+async function clickOn(obj, times = 1) {
+  const c = E().canvas(), r = c.upperCanvasEl.getBoundingClientRect(), p = obj.getCenterPoint(), k = c.getZoom();
+  const at = { bubbles: true, cancelable: true, button: 0, clientX: r.left + p.x * k, clientY: r.top + p.y * k };
+  for (let i = 1; i <= times; i++) {
+    c.upperCanvasEl.dispatchEvent(new MouseEvent('mousedown', { ...at, detail: i }));
+    document.dispatchEvent(new MouseEvent('mouseup', { ...at, detail: i }));
+    c.upperCanvasEl.dispatchEvent(new MouseEvent('click', { ...at, detail: i }));
+  }
+  if (times === 2) c.upperCanvasEl.dispatchEvent(new MouseEvent('dblclick', { ...at, detail: 2 }));
+  await settle(50);
+}
+
+test('single_clicks_do_not_start_typing', async () => {
+  const l = textAt(960, 540);
+  await openEditor('cover', [l]);
+  host.querySelector('#tStage').scrollIntoView();
+  await clickOn(objectFor(l.id)); await settle(700); await clickOn(objectFor(l.id));
+  assert(E().canvas().getActiveObject() === objectFor(l.id), 'click did not select');
+  assert(!objectFor(l.id).isEditing, 'a second single click started typing');
+});
+
+test('double_click_starts_typing', async () => {
+  const l = textAt(960, 540);
+  await openEditor('cover', [l]);
+  host.querySelector('#tStage').scrollIntoView();
+  await clickOn(objectFor(l.id), 2);
+  await until(() => objectFor(l.id).isEditing, 'typing on double-click');
+  objectFor(l.id).exitEditing();
+});
+
 // ---- runner ----
 (async () => {
   const results = [];
