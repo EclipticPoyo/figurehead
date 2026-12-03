@@ -4,27 +4,39 @@ A tool to design artwork for your media server.
 
 **[Open the app](https://eclipticpoyo.github.io/figurehead/)**
 
-> This is the **technical demo**, formerly Jellyfin Branding Studio. It covers Jellyfin only. A more flexible design tool is being worked out.
-
-Make matching Jellyfin images from your own artwork, in your browser:
-
-- **Library covers:** 1920×1080 covers for Movies, Series, Anime, Music and any other library you name.
-- **Server branding:** icon, favicon, light/dark banners and a 3840×2160 (4K) splash screen from one logo and a server name.
+Make library covers, posters and banners from your own pictures and words, and a server branding set from one logo. Everything runs in your browser, and your images never leave your computer.
 
 ![Four example library covers: Movies, Series, Anime and Music](examples/covers-grid.jpg)
 
-## Library covers
+## Make something
 
-1. Drop an image on each library, drag to position it, and set zoom and fade. For other libraries, use **+ Add cover** and type a title.
-2. Pick a title **Font** and adjust **Size** and **Brightness** at the top (applies to all covers).
-3. Export one cover, or **Export all (.zip)**, which includes every cover that has an image. Custom covers also need a title, which becomes the file name. Nothing is saved when you reload the page.
-4. In Jellyfin: library → **Edit images** → upload the PNG.
+1. **+ New**, then pick a type and a template, or a blank canvas.
+
+   | Type | Size |
+   | --- | --- |
+   | Cover | 1920×1080 |
+   | Poster | 1000×1500 |
+   | Banner | 1000×185 |
+   | Custom | your own, 16 to 8000 px a side |
+
+2. Drop a picture onto the artwork, or use **+ Image**. Double-click a picture to drag it around inside its frame; side handles crop it.
+3. **+ Text** adds words; double-click to type. Drag to move, drag a corner to resize. Pick a font, a one-click style, or set gradient, outline, shadow and glow yourself.
+4. **+ Fade** adds a gradient for text to sit on.
+5. **Export PNG**. In Jellyfin: library → **Edit images** → upload.
+
+Arrow keys nudge (Shift for bigger steps), right-click reorders and duplicates, Ctrl+Z and Ctrl+Y undo and redo. Pictures larger than 4096 px are scaled to 4096 px.
+
+**Save as template** keeps the layout and styles and empties the picture frames, so the next one matches.
+
+## Your work
+
+Artwork is saved automatically in the browser you are using. Clearing the browser's site data deletes it.
+
+A downloaded copy opened from your computer and the website keep **separate** storage. To move work between them, or to another computer, use **Back up** in My artwork, then **Load backup** on the other side. Loading adds to what is there and never overwrites. **Export selected (.zip)** saves several PNGs at once.
 
 ## Server branding
 
-1. Drop in your logo and type your server name.
-2. Pick a colour and a banner font. Each output gets a readable version automatically (marked **auto**); click a swatch to override it.
-3. Export each image, or **Export all (.zip)** at the top.
+On the **Branding** tab, drop in your logo and type your server name. Each output gets a readable colour automatically (marked **auto**); click a swatch to override it. These inputs are not saved.
 
 | Output | Size | Use |
 | --- | --- | --- |
@@ -42,8 +54,8 @@ A sample logo and exported set are in [examples/](examples/).
 
 ## Run it locally
 
-Download the repo and open `cover-maker.html` in a browser. No build or install. Fonts load from Google Fonts, so you need to be online for them. Your images never leave your browser.
+Download the repo and open `editor.html` in a browser. No build or install. Fonts load from Google Fonts, so you need to be online for them.
 
 ## Licence
 
-[MIT](LICENSE). The fonts are loaded from Google Fonts under their own open licences. The artwork in the example covers belongs to its respective owners and is not covered by the MIT licence.
+[MIT](LICENSE). Includes [Fabric.js](https://fabricjs.com/) (MIT, [licence](lib/LICENSE-fabric.txt)). The fonts are loaded from Google Fonts under their own open licences. The artwork in the example covers belongs to its respective owners and is not covered by the MIT licence.

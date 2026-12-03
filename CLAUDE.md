@@ -4,10 +4,17 @@ A tool to design artwork for your media server.
 
 ## Status
 
-- The current app is the **technical demo**, tagged `tech-demo`. It was called Jellyfin Branding Studio.
-- Next is a lightweight in-browser design tool, built in this repo. It is still being brainstormed; no design is approved.
-- `design.md`, the old specs and everything below this section describe the demo only. They do not limit the new design.
-- The GitHub repo (EclipticPoyo/figurehead) is public. GitHub Pages serves the demo from `main`, root folder, at https://eclipticpoyo.github.io/figurehead/ via the `index.html` redirect. Anything pushed to `main` goes live.
+- The **editor** (`editor.html`, branch `design-tool`) is a release candidate waiting for the owner to try it. Spec: `docs/superpowers/specs/2026-12-03-figurehead-editor-design.md`.
+- The **technical demo** (`cover-maker.html`, tag `tech-demo`) is still what `main` and GitHub Pages serve. Do not merge to `main`, or remove the demo, until the owner approves the candidate; then point `index.html` at `editor.html` and remove `cover-maker.html`.
+- The GitHub repo (EclipticPoyo/figurehead) is public. GitHub Pages serves `main`, root folder, at https://eclipticpoyo.github.io/figurehead/ via the `index.html` redirect. Anything pushed to `main` goes live.
+
+## The editor
+
+- Opens from `file://` and from Pages: classic scripts sharing one `FH` global, no build step, no ES module imports, no installs. Fabric.js 7.4.0 is vendored in `lib/`.
+- `src/model.js` (the plain scene model, the source of truth), `render.js` (the one renderer for screen, thumbnails and PNG), `editor.js` (selection, layers, undo), `panel.js` (right-hand settings), `store.js` (IndexedDB, autosave), `gallery.js`, `templates.js`, `backup.js` (backup file, zip), `branding.js` (ported from the demo; outputs must stay identical), `app.js` (start-up and screens).
+- Fabric's GPU filters cut off anything past 4096px, so pictures go through `FH.fitImage` first.
+- Tests: `node --experimental-websocket tests/run.js [name-filter]` runs `tests/tests.html` in headless Edge (needs network for fonts). `--shot <page> <out.png> <w> <h> [script]` takes a screenshot.
+- `outputs_match_demo` reads `cover-maker.html`; drop that test when the demo is removed.
 
 ## The demo
 
@@ -39,8 +46,8 @@ Single-file local tool that makes matching 1920x1080 Jellyfin library covers (Mo
 - Cover output names: `Movies.png`, `Series.png`, `Anime.png`, `Music.png`, and `<title>.png` for custom covers (`exportNames` makes them safe and unique). Branding output names: `icon-transparent.png`, `favicon.png`, `banner-light.png`, `banner-dark.png`, `splash.png`.
 - No "unofficial / not affiliated" notice in the README (owner decision). Don't use Jellyfin logos or artwork.
 
-## Verifying changes
+## Verifying changes to the demo
 
-No test suite. Open `cover-maker.html` and check the plans' Review Focus cases.
+No test suite for the demo. Open `cover-maker.html` and check the plans' Review Focus cases.
 Covers: small image, portrait and wide images, non-image drop, empty panel (Export disabled), export immediately after page load (Anton must not fall back).
 Branding: logo with no transparency is rejected and the old logo kept; very long server name shrinks to fit with margins; empty name gives a centred logo only; non-image drop; non-square or under-536px logo warns; Export disabled until a logo loads.
