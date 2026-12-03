@@ -17,16 +17,16 @@ The **Cover text** sliders at the top change the size and brightness of the titl
 
 1. Drop your logo into the **Server branding** section and type your server name (default "Helm").
 2. Pick the logo colour (default white). Each output auto-picks a readable version of it: same hue, adjusted lightness, with an **auto** badge when it changed. Click a swatch to override; **reset to auto** undoes it.
-3. Export each image, or **Export branding (.zip)** for  (536×536),  (256×256),  and  (1302×378).
+3. Export each image, or **Export branding (.zip)** for `icon-transparent.png` (536×536), `favicon.png` (256×256), `banner-light.png` and `banner-dark.png` (1302×378).
 4. In Jellyfin, upload them under Dashboard → General → Branding. Banner Light is for dark mode, Banner Dark is for light mode.
 
 **Your logo:** a square, transparent, single-colour PNG of at least 1024×1024 (or an SVG), filling its canvas with only a small margin. Under 536px it still works but warns that the icon will look soft. An image with no transparency is rejected because it can't be recoloured. Non-square logos are fitted inside the square without cropping.
 
-A ready-made sample is in [branding/](branding/):  and , plus the exported set. The white Icon Transparent can disappear on a light Jellyfin theme; the tool warns when the chosen colour is hard to read on light or dark pages.
+A ready-made sample is in [branding/](branding/): `helm-wheel.svg` and `helm-wheel-1024.png`, plus the exported set. The white Icon Transparent can disappear on a light Jellyfin theme; the tool warns when the chosen colour is hard to read on light or dark pages.
 
 ## Details
 
-- **Style:** Anton uppercase title bottom-left with a letter-spaced "BROWSE" line above it, over a dark fade from the bottom. Title size and position are identical on all four covers.
+- **Style:** Anton uppercase title bottom-left with a letter-spaced "BROWSE" line above it, over a dark fade from the bottom. Title position is identical on all four covers, and the text size and brightness sliders apply to all four together.
 - **Formats:** loads PNG, JPEG, WebP and anything else your browser can display. Output is always PNG.
 - **Image quality:** use images at least 1920×1080. Smaller images are zoomed up and look soft. Landscape images crop best.
 - **Private:** everything runs in your browser. Your images are never uploaded.
