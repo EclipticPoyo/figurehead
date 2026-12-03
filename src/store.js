@@ -2,7 +2,7 @@
 'use strict';
 
 FH.store = (function () {
-  const KINDS = ['artworks', 'templates', 'assets'];
+  const KINDS = ['artworks', 'templates', 'assets', 'sets', 'settings'];
   let db = null, opening = null;
 
   const request = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -11,9 +11,15 @@ FH.store = (function () {
     if (db) db.close();
     db = null;
     opening = new Promise((resolve, reject) => {
-      const r = indexedDB.open(dbName, 1);
-      r.onupgradeneeded = () => KINDS.forEach(k => r.result.createObjectStore(k, { keyPath: 'id' }));
-      r.onsuccess = () => { db = r.result; resolve(); };
+      const r = indexedDB.open(dbName, 2);
+      // Only what is missing, so an older database keeps everything it holds.
+      r.onupgradeneeded = () => KINDS.filter(k => !r.result.objectStoreNames.contains(k)).forEach(k => r.result.createObjectStore(k, { keyPath: 'id' }));
+      r.onsuccess = () => {
+        const opened = r.result;
+        // A newer Figurehead in another tab needs this one to let go.
+        opened.onversionchange = () => { opened.close(); if (db === opened) { db = null; opening = null; } };
+        db = opened; resolve();
+      };
       r.onerror = () => reject(r.error);
     });
     return opening;

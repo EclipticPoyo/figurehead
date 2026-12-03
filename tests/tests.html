@@ -1867,6 +1867,74 @@ test('export_names_take_extension', async () => {
   assertEqual(FH.fileNames(['a', 'a'], '.jpg'), ['a.jpg', 'a (2).jpg']);
 });
 
+// ---- remembered branding ----
+const mountRemembered = async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  host.id = 'brandingView';
+  FH.branding.mount(host);
+  await FH.branding.ready();
+  return host;
+};
+const roundLogo = async () => {
+  const c = makeCanvas(600, 600), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(300, 300, 250, 0, 7); x.fill();
+  return new File([await toBlob(c)], 'round.png', { type: 'image/png' });
+};
+const typeName = (host, value) => { const i = host.querySelector('#brandName'); i.value = value; i.dispatchEvent(new Event('input')); };
+
+test('branding_inputs_come_back', async () => {
+  await freshStore(); await FH.store.del('settings', 'branding');
+  const first = await mountRemembered();
+  await FH.branding.setLogo(await roundLogo());
+  typeName(first, 'Lighthouse');
+  await FH.branding.flush();
+  first.remove();
+  const again = await mountRemembered();
+  assertEqual([again.querySelector('#brandName').value, FH.branding.state().name, !!FH.branding.state().img], ['Lighthouse', 'Lighthouse', true]);
+  assert(again.querySelector('#logoDrop').textContent.includes('round.png'), 'logo name not shown');
+  again.remove();
+});
+
+test('branding_clear_forgets', async () => {
+  await freshStore();
+  const host = await mountRemembered();
+  await FH.branding.setLogo(await roundLogo());
+  typeName(host, 'Lighthouse');
+  await FH.branding.flush();
+  host.querySelector('#brandClear').click();
+  await until(() => document.querySelector('.dialog'), 'confirm dialog');
+  document.querySelector('.dialog .primary').click();
+  await until(async () => !await FH.store.get('settings', 'branding'), 'record removed');
+  assertEqual([FH.branding.state().name, FH.branding.state().img, host.querySelector('#brandName').value], ['Helm', null, 'Helm']);
+  host.remove();
+});
+
+test('database_upgrade_keeps_artwork', async () => {
+  await new Promise(res => { const r = indexedDB.deleteDatabase('figurehead-upgrade'); r.onsuccess = r.onerror = res; });
+  const a = art([textAt(10, 10)]);
+  await new Promise((res, rej) => {
+    const r = indexedDB.open('figurehead-upgrade', 1);
+    r.onupgradeneeded = () => ['artworks', 'templates', 'assets'].forEach(k => r.result.createObjectStore(k, { keyPath: 'id' }));
+    r.onsuccess = () => { const tx = r.result.transaction('artworks', 'readwrite'); tx.objectStore('artworks').put(a); tx.oncomplete = () => { r.result.close(); res(); }; };
+    r.onerror = () => rej(r.error);
+  });
+  await FH.store.open('figurehead-upgrade');
+  assertEqual((await FH.store.get('artworks', a.id)).scene, a.scene);
+  assertEqual(await FH.store.all('sets'), []);
+  await FH.store.open('figurehead-test');
+});
+
+test('branding_swatch_override_redraws', async () => {
+  await freshStore();
+  const host = await mountRemembered();
+  const swatch = host.querySelector('.sw');
+  swatch.value = '#ff0000'; swatch.dispatchEvent(new Event('input'));
+  assert(!host.querySelector('.reset').classList.contains('hide'), 'preview was not redrawn');
+  host.querySelector('.reset').click();
+  assert(host.querySelector('.reset').classList.contains('hide'), 'reset did not redraw');
+  host.remove();
+});
+
 // ---- runner ----
 (async () => {
   const results = [];

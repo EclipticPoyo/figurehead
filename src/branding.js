@@ -168,6 +168,51 @@ FH.branding = (function () {
   let root = null;
   const $ = sel => root.querySelector(sel);
 
+  // ---- remembering the inputs. Without storage the tab still works, it just forgets. ----
+  let logo = null, saveTimer = null, saving = Promise.resolve(), restoring = Promise.resolve(), touched = false;
+  function flush() {
+    if (!saveTimer) return saving;
+    clearTimeout(saveTimer); saveTimer = null;
+    const record = { id: 'branding', logo: logo && logo.blob, logoName: logo && logo.name, name: brand.name, colour: brand.colour, over: { ...brand.over }, font: FONT.banner };
+    saving = saving.then(() => FH.store.put('settings', record)).catch(e => console.warn(e));
+    return saving;
+  }
+  function remember() {
+    touched = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 300);
+  }
+  const DROP_TEXT = 'Drop your logo here or click to choose';
+  function showInputs() {
+    $('#brandName').value = brand.name;
+    FH.colour.set($('#brandColour'), brand.colour);
+    $('#brandFont').value = FONT.banner;
+    $('#logoDrop').firstChild.textContent = brand.img && logo ? `Logo loaded: ${logo.name}. Drop another to replace it.` : DROP_TEXT;
+  }
+  async function restore() {
+    const saved = await FH.store.get('settings', 'branding');
+    if (!saved || touched) return;
+    const loaded = saved.logo ? await loadLogoFile(new File([saved.logo], saved.logoName || 'logo', { type: saved.logo.type })) : null;
+    if (touched) return; // something was typed or dropped meanwhile
+    Object.assign(brand, { name: saved.name, colour: saved.colour, over: { ...defaults().over, ...saved.over }, img: loaded && loaded.img });
+    logo = saved.logo ? { blob: saved.logo, name: saved.logoName } : null;
+    if (FONT_LIST.some(f => f.name === saved.font)) FONT.banner = saved.font;
+    if (loaded) $('#logoMsg').textContent = loaded.warnings.join(' ');
+    showInputs();
+    await fontsReady();
+    redraw();
+  }
+  async function clear() {
+    if (!await FH.ui.confirm('Forget the logo, server name and colours?', { ok: 'Clear', danger: true })) return;
+    clearTimeout(saveTimer); saveTimer = null; touched = true; logo = null;
+    Object.assign(brand, defaults());
+    FONT.banner = 'Anton';
+    $('#logoMsg').textContent = '';
+    showInputs();
+    redraw();
+    try { await saving; await FH.store.del('settings', 'branding'); } catch (e) { console.warn(e); }
+  }
+
   const MARKUP = `
   <p class="sub">Give it one logo and a server name; it makes the five images Jellyfin's branding settings ask for.</p>
   <div class="panel logobar">
@@ -181,7 +226,7 @@ FH.branding = (function () {
     <input type="file" accept="image/*" id="logoFile" hidden>
   </div>
   <div class="grid" id="brandGrid"></div>
-  <div class="actions"><button class="primary" id="brandZip" disabled>Export all (.zip)</button></div>`;
+  <div class="actions"><button id="brandClear" type="button">Clear</button><button class="primary" id="brandZip" disabled>Export all (.zip)</button></div>`;
 
   function redraw() {
     const res = resolveColours(brand);
@@ -211,7 +256,9 @@ FH.branding = (function () {
     try {
       const { img, warnings } = await loadLogoFile(f);
       brand.img = img; msg.textContent = warnings.join(' ');
-      $('#logoDrop').firstChild.textContent = `Logo loaded: ${f.name}. Drop another to replace it.`;
+      logo = { blob: f, name: f.name };
+      showInputs();
+      remember();
       redraw();
     } catch (e) { msg.textContent = e.message; }
   }
@@ -245,11 +292,11 @@ FH.branding = (function () {
       const q = s => el.querySelector(s);
       brandPanels[kind] = { cv: q('canvas'), sw: q('.sw'), badge: q('.badge'), reset: q('.reset'), tile: q('.tile'), tbadge: q('.tbadge'), treset: q('.treset'), btn: q('.export'), msg: q('.msg') };
       const p = brandPanels[kind];
-      p.sw.oninput = () => { brand.over[kind] = p.sw.value; redrawBranding(); };
-      p.reset.onclick = () => { brand.over[kind] = null; redrawBranding(); };
+      p.sw.oninput = () => { brand.over[kind] = p.sw.value; remember(); redraw(); };
+      p.reset.onclick = () => { brand.over[kind] = null; remember(); redraw(); };
       if (p.tile) {
-        p.tile.oninput = () => { brand.over.tile = p.tile.value; redrawBranding(); };
-        p.treset.onclick = () => { brand.over.tile = null; redrawBranding(); };
+        p.tile.oninput = () => { brand.over.tile = p.tile.value; remember(); redraw(); };
+        p.treset.onclick = () => { brand.over.tile = null; remember(); redraw(); };
       }
       p.btn.onclick = async () => FH.saveBlob(await renderBrandBlob(kind, brand), o.file);
     });
@@ -258,19 +305,23 @@ FH.branding = (function () {
     const font = $('#brandFont');
     FONT_LIST.forEach(f => font.add(new Option(f.name, f.name)));
     font.value = FONT.banner;
-    font.onchange = async () => { FONT.banner = font.value; await fontsReady(); redraw(); };
+    font.onchange = async () => { FONT.banner = font.value; remember(); await fontsReady(); redraw(); };
     const drop = $('#logoDrop'), file = $('#logoFile');
     drop.onclick = () => file.click();
     file.onchange = () => { setLogo(file.files[0]); file.value = ''; };
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); setLogo(e.dataTransfer.files[0]); });
-    $('#brandName').oninput = e => { brand.name = e.target.value; redraw(); };
-    $('#brandColour').oninput = e => { brand.colour = e.target.value; redraw(); };
+    $('#brandName').oninput = e => { brand.name = e.target.value; remember(); redraw(); };
+    $('#brandColour').oninput = e => { brand.colour = e.target.value; remember(); redraw(); };
+    $('#brandClear').onclick = clear;
     $('#brandZip').onclick = exportZip;
     redraw();
     fontsReady().then(redraw);
+    touched = false;
+    restoring = flush().then(restore).catch(e => console.warn(e));
   }
+  addEventListener('pagehide', flush);
 
-  return { mount, setLogo, renderBlob: renderBrandBlob, OUT: BRAND_OUT, defaults, state: () => brand };
+  return { mount, setLogo, flush, ready: () => restoring, renderBlob: renderBrandBlob, OUT: BRAND_OUT, defaults, state: () => brand };
 })();
