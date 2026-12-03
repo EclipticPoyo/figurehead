@@ -244,6 +244,7 @@ FH.render = async function (canvas, scene, width, height, getAsset, { forExport 
   await FH.loadFonts(scene);
   const objects = await Promise.all(scene.layers.map(l => FH.makeObject(l, getAsset, forExport, labels)));
   if (latest.get(canvas) !== ticket || canvas.disposed) return false; // a newer render has started
+  if (canvas.discardActiveObject) canvas.discardActiveObject(); // a multi-selection must let go of its objects first
   canvas.remove(...canvas.getObjects());
   canvas.backgroundColor = scene.background;
   const present = objects.filter(Boolean);

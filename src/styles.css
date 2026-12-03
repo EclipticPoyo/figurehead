@@ -80,6 +80,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:252px minmax(0,1fr) 
 .layer button.on,.layer button.on:hover:not(:disabled){background:transparent;color:var(--accent-text)}
 .layer button .icon{width:15px;height:15px}
 
+.marquee{border:1px solid var(--accent-text);background:color-mix(in srgb,var(--accent) 18%,transparent);border-radius:2px}
+
 /* ---- settings panel ---- */
 .group{padding:14px;border-bottom:1px solid var(--line)}
 .group h4{margin:0}

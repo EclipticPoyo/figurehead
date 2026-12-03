@@ -1385,6 +1385,131 @@ test('groups_collapse_and_stay_collapsed', async () => {
   assert(!effects().classList.contains('closed'), 'did not reopen');
 });
 
+// ---- selecting several ----
+// Real mouse events at artwork coordinates, which may lie outside the artwork.
+const screenAt = (x, y) => { const c = E().canvas(), r = c.upperCanvasEl.getBoundingClientRect(), k = c.getZoom(); return { clientX: r.left + x * k, clientY: r.top + y * k }; };
+async function drag(from, to, opts = {}) {
+  const c = E().canvas(), r = c.upperCanvasEl.getBoundingClientRect(), a = screenAt(...from), b = screenAt(...to);
+  const inside = a.clientX >= r.left && a.clientX <= r.right && a.clientY >= r.top && a.clientY <= r.bottom;
+  const target = inside ? c.upperCanvasEl : host.querySelector('#tStage');
+  const ev = (type, at) => new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1, ...at, ...opts });
+  target.dispatchEvent(ev('mousedown', a));
+  for (const t of [0.5, 1]) document.dispatchEvent(ev('mousemove', { clientX: a.clientX + (b.clientX - a.clientX) * t, clientY: a.clientY + (b.clientY - a.clientY) * t }));
+  document.dispatchEvent(ev('mouseup', b));
+  await E().ready(); await settle(30);
+}
+const click = (point, opts) => drag(point, point, opts);
+const picked = () => E().selection().slice().sort();
+const box = (x, y, o) => shape({ x, y, w: 200, h: 100, ...o });
+async function scatter(extra = {}) {
+  const a = box(400, 300), b = box(900, 600, extra), c = box(1600, 900);
+  await openEditor('cover', [a, b, c]);
+  return [a, b, c];
+}
+
+test('box_drag_selects_what_it_touches', async () => {
+  const [a, b, c] = await scatter();
+  await drag([100, 100], [850, 590]);
+  assertEqual(picked(), [a.id, b.id].sort());
+  assertEqual(E().selected(), null);
+  assert(settings().textContent.includes('2 items selected'), settings().textContent);
+  await click([1900, 100]);
+  assertEqual(picked(), []);
+});
+
+test('box_can_start_outside_the_artwork', async () => {
+  const [a] = await scatter();
+  const k = E().canvas().getZoom(), stage = host.querySelector('#tStage').getBoundingClientRect(), art = E().canvas().upperCanvasEl.getBoundingClientRect();
+  assert(stage.right - art.right > 4 || stage.bottom - art.bottom > 4, 'no margin to start in');
+  const from = stage.right - art.right > 4 ? [1920 + 3 / k, 100] : [100, 1080 + 3 / k];
+  await drag(from, [350, 300]);
+  assertEqual(picked(), [a.id]);
+});
+
+test('box_skips_locked_and_hidden', async () => {
+  const a = box(400, 300), b = box(900, 300, { locked: true }), c = box(1400, 300, { hidden: true });
+  await openEditor('cover', [a, b, c]);
+  await drag([100, 100], [1700, 500]);
+  assertEqual(picked(), [a.id]);
+});
+
+test('drag_on_a_background_draws_a_box_and_a_click_selects_it', async () => {
+  const back = FH.newLayer('image', { x: 960, y: 540, w: 1920, h: 1080 }), a = box(400, 300);
+  await openEditor('cover', [back, a]);
+  await drag([100, 100], [450, 320]);
+  assertEqual(picked(), [a.id]);
+  assertEqual([layerById(back.id).x, layerById(back.id).y], [960, 540]);
+  await click([1500, 800]);
+  assertEqual(picked(), [back.id]);
+});
+
+test('shift_click_adds_and_removes', async () => {
+  const [a, b] = await scatter();
+  await click([400, 300]);
+  await click([900, 600], { shiftKey: true });
+  assertEqual(picked(), [a.id, b.id].sort());
+  await click([400, 300], { shiftKey: true });
+  assertEqual(picked(), [b.id]);
+  host.querySelector(`#tLayers .layer[data-id="${a.id}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+  assertEqual(picked(), [a.id, b.id].sort());
+});
+
+test('ctrl_a_arrows_and_delete_act_on_all', async () => {
+  const [a, b, c] = await scatter({ locked: true });
+  key('a', { ctrlKey: true });
+  assertEqual(picked(), [a.id, c.id].sort());
+  key('ArrowRight', { shiftKey: true }); await E().ready();
+  assertEqual([layerById(a.id).x, layerById(b.id).x, layerById(c.id).x], [410, 900, 1610]);
+  key('Delete'); await E().ready();
+  assertEqual(E().scene().layers.map(l => l.id), [b.id]);
+  E().undo();
+  assertEqual(E().scene().layers.length, 3);
+});
+
+test('moving_a_selection_moves_each_in_one_undo_step', async () => {
+  const [a, b] = await scatter();
+  await drag([100, 100], [950, 610]);
+  await drag([650, 450], [750, 500], { altKey: true });
+  const near = (v, want) => assert(Math.abs(v - want) < 3, `${v} is not ${want}`);
+  near(layerById(a.id).x, 500); near(layerById(a.id).y, 350);
+  near(layerById(b.id).x, 1000); near(layerById(b.id).y, 650);
+  assertEqual(picked(), [a.id, b.id].sort());
+  E().undo();
+  assertEqual([layerById(a.id).x, layerById(b.id).x], [400, 900]);
+  assert(!E().canUndo(), 'more than one step');
+});
+
+test('scaling_a_selection_scales_places_sizes_and_effects', async () => {
+  const t = FH.newLayer('text', { x: 400, y: 300, text: 'HI', size: 100, spacing: 4, outline: { width: 6, color: '#000000' }, glow: { blur: 10, color: '#ffffff' } });
+  const b = box(900, 600, { outline: { width: 8, color: '#ffffff' }, angle: 30 });
+  await openEditor('cover', [t, b]);
+  key('a', { ctrlKey: true }); await E().ready();
+  const group = E().canvas().getActiveObject();
+  assert(!group.isControlVisible('ml') && group.isControlVisible('br'), 'wrong handles');
+  const r = group.getBoundingRect();
+  // Drag the bottom-right corner to half way: the top-left corner stays put.
+  await drag([r.left + r.width, r.top + r.height], [r.left + r.width / 2, r.top + r.height / 2], { altKey: true });
+  const text = layerById(t.id), shaped = layerById(b.id), k = shaped.w / 200;
+  assert(k > 0.4 && k < 0.65, 'scaled by ' + k);
+  const near = (v, want, slack = 3) => assert(Math.abs(v - want) <= slack, `${v} is not ${want}`);
+  near(shaped.h, 100 * k, 0.5); near(shaped.angle, 30, 0.2); near(shaped.outline.width, 8 * k, 0.5);
+  near(text.size, 100 * k, 1); near(text.spacing, 4 * k, 0.1); near(text.outline.width, 6 * k, 0.5); near(text.glow.blur, 10 * k, 0.5);
+  near(shaped.x - text.x, 500 * k); near(shaped.y - text.y, 300 * k);
+  assertEqual(picked(), [t.id, b.id].sort());
+  E().undo();
+  assertEqual([layerById(t.id).size, layerById(b.id).w], [100, 200]);
+});
+
+test('panel_duplicates_and_deletes_a_selection', async () => {
+  const [a, b] = await scatter();
+  await drag([100, 100], [950, 610]);
+  buttonIn(settings(), 'Duplicate').click(); await E().ready();
+  assertEqual([E().scene().layers.length, E().selection().length], [5, 2]);
+  assert(!E().selection().includes(a.id) && !E().selection().includes(b.id), 'the copies should be selected');
+  buttonIn(settings(), 'Delete').click(); await E().ready();
+  assertEqual(E().scene().layers.length, 3);
+});
+
 // ---- defaults are never saved over ----
 test('editing_and_saving_leaves_the_default_untouched', async () => {
   await freshStore();

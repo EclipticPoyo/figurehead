@@ -27,9 +27,9 @@ FH.addShape = function (kind) {
 };
 
 FH.editor = (function () {
-  const SNAP_PX = 8, HISTORY = 100, PADDING = 0;
+  const SNAP_PX = 8, HISTORY = 100, PADDING = 48; // room round the artwork to start a box in
   let els = null, canvas = null, artwork = null, getAsset = null;
-  let selected = null, menu = null;
+  let picks = [], menu = null; // picks = ids of the selected layers
   let undoStack = [], redoStack = [], pending = null; // pending = scene as it was before an uncommitted change
   let rendering = Promise.resolve(), queued = false, guides = { x: [], y: [] };
   let panId = null, panStart = null;
@@ -39,6 +39,14 @@ FH.editor = (function () {
   const find = id => layers().find(l => l.id === id) || null;
   const objectFor = id => canvas.getObjects().find(o => o.layerId === id);
   const emit = (fns, arg) => fns.forEach(fn => fn(arg));
+  const only = () => (picks.length === 1 ? find(picks[0]) : null);
+  // The panel is told of one layer, or of the list when there are several.
+  const announce = () => emit(selectFns, picks.length > 1 ? picks.map(find) : only());
+  // Layers that have gone are dropped; among several, so are ones that can't be moved.
+  function prune() {
+    picks = picks.filter(find);
+    if (picks.length > 1) picks = picks.filter(id => { const l = find(id); return !l.locked && !l.hidden; });
+  }
 
   // ---- history ----
   const snapshot = () => JSON.stringify(artwork.scene);
@@ -57,10 +65,10 @@ FH.editor = (function () {
     if (pending === null) pending = snapshot();
     mutate();
     if (record) commit();
-    if (selected && !find(selected)) selected = null;
+    prune();
     if (render) draw();
     list();
-    if (panel) emit(selectFns, find(selected));
+    if (panel) announce();
     emit(changeFns);
   }
 
@@ -69,8 +77,8 @@ FH.editor = (function () {
     if (!from.length) return;
     to.push(snapshot());
     artwork.scene = JSON.parse(from.pop());
-    if (selected && !find(selected)) selected = null;
-    draw(); list(); emit(selectFns, find(selected)); emit(changeFns); emit(historyFns);
+    prune();
+    draw(); list(); announce(); emit(changeFns); emit(historyFns);
   }
 
   // ---- drawing ----
@@ -90,20 +98,29 @@ FH.editor = (function () {
     return rendering;
   }
 
+  const style = o => o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#6e56cf', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true, snapAngle: 45, snapThreshold: 5 });
+
   function applySelection() {
+    canvas.discardActiveObject();
     for (const o of canvas.getObjects()) {
       const l = find(o.layerId);
-      o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#6e56cf', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true });
-      o.set({ snapAngle: 45, snapThreshold: 5 });
+      style(o);
       if (l && l.type === 'text') o.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
       // A line changes length by its ends; thickness is a setting.
       if (l && l.shape === 'line') o.setControlsVisibility({ mt: false, mb: false, tl: false, tr: false, bl: false, br: false });
       const panning = o.layerId === panId;
       o.set({ lockMovementX: panning, lockMovementY: panning, hasControls: !panning, borderColor: panning ? '#ff5fa2' : '#ffffff', hoverCursor: panning ? 'grab' : null });
     }
-    const obj = selected && objectFor(selected);
-    if (obj && obj.selectable && obj.visible) canvas.setActiveObject(obj);
-    else canvas.discardActiveObject();
+    const objects = picks.map(objectFor).filter(o => o && o.selectable && o.visible);
+    // Several keep their proportions: stretching would distort text and turned items.
+    canvas.uniScaleKey = objects.length > 1 ? null : 'shiftKey';
+    if (objects.length === 1) canvas.setActiveObject(objects[0]);
+    else if (objects.length) {
+      const group = new fabric.ActiveSelection(objects, { canvas });
+      style(group);
+      group.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
+      canvas.setActiveObject(group);
+    }
     canvas.requestRenderAll();
   }
 
@@ -118,26 +135,31 @@ FH.editor = (function () {
   }
 
   // ---- selection and layer operations ----
-  function select(id) {
-    if (id === selected) return;
+  function selectMany(ids) {
+    let next = [...new Set(ids)].filter(find);
+    if (next.length > 1) next = next.filter(id => { const l = find(id); return !l.locked && !l.hidden; });
+    if (next.length === picks.length && next.every(id => picks.includes(id))) return;
     commit();
     panId = null;
-    selected = id && find(id) ? id : null;
-    applySelection(); list(); emit(selectFns, find(selected));
+    picks = next;
+    applySelection(); list(); announce();
   }
+  const select = id => selectMany(id ? [id] : []);
+  const toggle = id => selectMany(picks.includes(id) ? picks.filter(p => p !== id) : [...picks, id]);
 
   function add(layer, index = layers().length) {
-    change(() => { layers().splice(index, 0, layer); selected = layer.id; });
+    change(() => { layers().splice(index, 0, layer); picks = [layer.id]; });
   }
   function update(id, patch, opts = {}) {
     const i = layers().findIndex(l => l.id === id);
     if (i < 0) return;
     change(() => { layers()[i] = FH.merge(layers()[i], patch); }, opts);
   }
-  function remove(id) {
-    if (!find(id)) return;
-    change(() => { artwork.scene.layers = layers().filter(l => l.id !== id); });
+  function removeMany(ids) {
+    if (!ids.some(find)) return;
+    change(() => { artwork.scene.layers = layers().filter(l => !ids.includes(l.id)); });
   }
+  const remove = id => removeMany([id]);
   function reorder(id, toIndex) {
     const from = layers().findIndex(l => l.id === id);
     if (from < 0) return;
@@ -146,10 +168,25 @@ FH.editor = (function () {
       layers().splice(Math.max(0, Math.min(layers().length, toIndex)), 0, l);
     });
   }
-  function duplicate(id) {
-    const l = find(id);
-    if (!l) return;
-    add({ ...structuredClone(l), id: FH.newId(), x: l.x + 24, y: l.y + 24, locked: false }, layers().indexOf(l) + 1);
+  // Each copy sits just above its original; the copies become the selection.
+  function duplicateMany(ids) {
+    const originals = layers().filter(l => ids.includes(l.id));
+    if (!originals.length) return;
+    change(() => {
+      picks = originals.map(l => {
+        const copy = { ...structuredClone(l), id: FH.newId(), x: l.x + 24, y: l.y + 24, locked: false };
+        layers().splice(layers().indexOf(l) + 1, 0, copy);
+        return copy.id;
+      });
+    });
+  }
+  const duplicate = id => duplicateMany([id]);
+  // To the front or back together, keeping their order among themselves.
+  function stack(ids, front) {
+    change(() => {
+      const moved = layers().filter(l => ids.includes(l.id)), rest = layers().filter(l => !ids.includes(l.id));
+      artwork.scene.layers = front ? [...rest, ...moved] : [...moved, ...rest];
+    });
   }
 
   // ---- images ----
@@ -166,7 +203,7 @@ FH.editor = (function () {
     const picture = { assetId: asset.id, name: file.name || 'Image', zoom: 1, px: 0.5, py: 0.5 };
     // With no slot named, the first empty one takes the picture.
     const slot = slotId ? find(slotId) : layers().find(l => l.type === 'image' && !l.assetId && !l.locked && !l.hidden);
-    if (slot && slot.type === 'image') { update(slot.id, picture); selected = null; select(slot.id); return; }
+    if (slot && slot.type === 'image') { update(slot.id, picture); picks = []; select(slot.id); return; }
     const { width: W, height: H } = artwork;
     const first = !layers().some(l => l.type === 'image');
     const k = Math.min(W * 0.6 / img.naturalWidth, H * 0.6 / img.naturalHeight);
@@ -204,7 +241,7 @@ FH.editor = (function () {
     if (id) select(id);
     panId = id || null; panStart = null;
     applySelection();
-    emit(selectFns, find(selected));
+    announce();
   }
 
   function panMove(point) {
@@ -225,7 +262,7 @@ FH.editor = (function () {
   // ---- canvas events ----
   const tidy = v => Math.round(v * 1000) / 1000;
   const targetsFor = obj => FH.snap.targets(artwork.width, artwork.height,
-    canvas.getObjects().filter(o => o !== obj && o.visible).map(o => o.getBoundingRect()));
+    canvas.getObjects().filter(o => o !== obj && o.visible && !(obj.getObjects && obj.getObjects().includes(o))).map(o => o.getBoundingRect()));
   const noGuides = () => ({ x: [], y: [] });
 
   function moving(obj, e) {
@@ -268,10 +305,7 @@ FH.editor = (function () {
   }
 
   // Turns what Fabric did to an object back into model values.
-  function modified(obj) {
-    guides = noGuides();
-    const l = find(obj.layerId);
-    if (!l) return;
+  function patchFor(l, obj) {
     const patch = { x: obj.left, y: obj.top, angle: Math.round((((obj.angle % 360) + 360) % 360) * 10) / 10 };
     const sx = Math.abs(obj.scaleX), sy = Math.abs(obj.scaleY);
     if (l.type === 'text') {
@@ -279,7 +313,106 @@ FH.editor = (function () {
     } else {
       if (sx !== 1 || sy !== 1) Object.assign(patch, { w: Math.max(4, l.w * sx), h: Math.max(4, l.h * sy) });
     }
-    update(l.id, patch);
+    return patch;
+  }
+
+  // Scaled together, so that the arrangement looks the same, only bigger or smaller.
+  function effects(l, k) {
+    if (k === 1 || (l.type !== 'text' && l.type !== 'shape')) return {};
+    const outline = { width: tidy(l.outline.width * k) };
+    if (l.type === 'shape') return { outline };
+    return { outline, glow: { blur: tidy(l.glow.blur * k) }, shadow: { blur: tidy(l.shadow.blur * k), dx: tidy(l.shadow.dx * k), dy: tidy(l.shadow.dy * k) } };
+  }
+
+  function modified(target) {
+    guides = noGuides();
+    if (!target.getObjects) { apply([target], 1); return; }
+    const members = [...target.getObjects()], k = Math.abs(target.scaleX);
+    // Leaving the selection gives each object its own place on the artwork again. It has to wait:
+    // Fabric is still ending the drag, and dropping the selection now would end it again, for ever.
+    queueMicrotask(() => {
+      if (!artwork) return;
+      canvas.discardActiveObject();
+      apply(members, k);
+    });
+  }
+
+  function apply(objects, k) {
+    const patches = new Map();
+    for (const obj of objects) {
+      const l = find(obj.layerId);
+      if (l) patches.set(l.id, FH.merge(patchFor(l, obj), effects(l, k)));
+    }
+    if (patches.size) change(() => { artwork.scene.layers = layers().map(l => (patches.has(l.id) ? FH.merge(l, patches.get(l.id)) : l)); });
+  }
+
+  // ---- box select and shift-click ----
+  // A picture or fade spanning the artwork lies under most things, so a drag on it draws a box.
+  const isBackground = l => (l.type === 'image' || l.type === 'fade') && !l.angle && (l.w >= artwork.width - 1 || l.h >= artwork.height - 1);
+  const topAt = (point, wanted) => [...canvas.getObjects()].reverse().find(o => {
+    const l = find(o.layerId);
+    return l && !l.locked && !l.hidden && wanted(l) && o.containsPoint(point);
+  });
+  // Objects inside a selection measure themselves from its middle, so read their boxes from outside it.
+  function boxed(a, b) {
+    const tl = new fabric.Point(Math.min(a.x, b.x), Math.min(a.y, b.y)), br = new fabric.Point(Math.max(a.x, b.x), Math.max(a.y, b.y));
+    canvas.discardActiveObject();
+    return canvas.getObjects().filter(o => {
+      const l = find(o.layerId);
+      if (!l || l.locked || l.hidden || isBackground(l)) return false;
+      o.setCoords();
+      return o.intersectsWithRect(tl, br) || o.isContainedWithinRect(tl, br) || o.containsPoint(tl);
+    }).map(o => o.layerId);
+  }
+
+  function marquee(down, add) {
+    const start = canvas.getScenePoint(down), before = add ? [...picks] : [];
+    const box = document.createElement('div');
+    box.className = 'marquee';
+    box.style.cssText = 'position:fixed;z-index:4;pointer-events:none;display:none';
+    document.body.appendChild(box);
+    let dragging = false;
+    const move = e => {
+      dragging = dragging || Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 3;
+      if (!dragging) return;
+      Object.assign(box.style, { display: 'block', left: Math.min(down.clientX, e.clientX) + 'px', top: Math.min(down.clientY, e.clientY) + 'px', width: Math.abs(e.clientX - down.clientX) + 'px', height: Math.abs(e.clientY - down.clientY) + 'px' });
+    };
+    const up = e => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      box.remove();
+      if (!artwork) return;
+      if (dragging) {
+        const ids = boxed(start, canvas.getScenePoint(e));
+        picks = []; // the highlight was dropped to measure, so always put one back
+        selectMany([...before, ...ids]);
+        if (!ids.length && !before.length) { list(); announce(); }
+        return;
+      }
+      // A click that didn't move: whatever lies under it, background included.
+      const hit = topAt(start, () => true);
+      if (add) { if (hit) toggle(hit.layerId); } else select(hit ? hit.layerId : null);
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  }
+
+  // Runs before Fabric sees the press, and keeps it from Fabric when it starts a box or a shift-click.
+  function pressed(e) {
+    if (!artwork || e.button !== 0 || panId) return;
+    const active = canvas.getActiveObject();
+    if (active && active.isEditing) return;
+    const inside = canvas.wrapperEl.contains(e.target), point = canvas.getScenePoint(e);
+    if (inside && active && active.findControl(canvas.getViewportPoint(e))) return; // a handle
+    if (inside && !e.shiftKey) {
+      if (active && active.containsPoint(point)) return; // dragging the selection
+      if (topAt(point, l => !isBackground(l))) return;
+    }
+    const hit = inside && e.shiftKey && topAt(point, l => !isBackground(l));
+    e.preventDefault(); e.stopPropagation();
+    hideMenu();
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (hit) toggle(hit.layerId); else marquee(e, e.shiftKey);
   }
 
   function drawGuides() {
@@ -298,7 +431,8 @@ FH.editor = (function () {
 
   function showMenu(e, id) {
     hideMenu();
-    select(id);
+    if (id && !picks.includes(id)) select(id);
+    const ids = [...picks];
     menu = document.createElement('div');
     menu.className = 'menu';
     const item = (label, fn) => {
@@ -307,10 +441,10 @@ FH.editor = (function () {
       b.onclick = () => { hideMenu(); fn(); };
       menu.appendChild(b);
     };
-    item('Bring to front', () => reorder(id, layers().length));
-    item('Send to back', () => reorder(id, 0));
-    item('Duplicate', () => duplicate(id));
-    item('Delete', () => remove(id));
+    item('Bring to front', () => stack(ids, true));
+    item('Send to back', () => stack(ids, false));
+    item('Duplicate', () => duplicateMany(ids));
+    item('Delete', () => removeMany(ids));
     document.body.appendChild(menu);
     menu.style.left = Math.min(e.clientX, innerWidth - menu.offsetWidth - 4) + 'px';
     menu.style.top = Math.min(e.clientY, innerHeight - menu.offsetHeight - 4) + 'px';
@@ -328,14 +462,17 @@ FH.editor = (function () {
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? travel(redoStack, undoStack) : travel(undoStack, redoStack); return; }
     if (mod && k === 'y') { e.preventDefault(); travel(redoStack, undoStack); return; }
     if (e.key === 'Escape') { hideMenu(); if (panId) pan(null); return; }
-    const l = find(selected);
-    if (!l || l.locked || mod) return;
+    if (mod && k === 'a') { e.preventDefault(); selectMany(layers().filter(l => !l.locked && !l.hidden).map(l => l.id)); return; }
+    const chosen = picks.map(find).filter(l => l && !l.locked);
+    if (!chosen.length || mod) return;
     if (panId && e.key !== 'Delete') return;
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(l.id); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeMany(chosen.map(l => l.id)); return; }
     if (e.target.tagName === 'INPUT') return; // arrows move a focused slider
     const step = e.shiftKey ? 10 : 1;
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (d) { e.preventDefault(); update(l.id, { x: l.x + d[0], y: l.y + d[1] }); }
+    if (!d) return;
+    e.preventDefault();
+    change(() => { artwork.scene.layers = layers().map(l => (chosen.includes(l) ? { ...l, x: l.x + d[0], y: l.y + d[1] } : l)); });
   }
 
   // ---- layer list ----
@@ -373,7 +510,7 @@ FH.editor = (function () {
     box.innerHTML = '';
     [...layers()].reverse().forEach(l => {
       const row = document.createElement('div');
-      row.className = 'layer' + (l.id === selected ? ' on' : '') + (l.hidden ? ' off' : '');
+      row.className = 'layer' + (picks.includes(l.id) ? ' on' : '') + (l.hidden ? ' off' : '');
       row.draggable = true; row.dataset.id = l.id;
       const name = document.createElement('span');
       name.textContent = l.type === 'text' ? l.text || 'Text' : l.name;
@@ -388,7 +525,7 @@ FH.editor = (function () {
       button(l.hidden ? 'eyeOff' : 'eye', l.hidden ? 'Show layer' : 'Hide layer', () => update(l.id, { hidden: !l.hidden }), l.hidden);
       button(l.locked ? 'lock' : 'unlock', l.locked ? 'Unlock layer' : 'Lock layer', () => update(l.id, { locked: !l.locked }), l.locked);
       button('trash', 'Delete layer', () => remove(l.id));
-      row.onclick = () => select(l.id);
+      row.onclick = e => (e.shiftKey ? toggle(l.id) : select(l.id));
       row.ondragstart = e => { dragged = l.id; e.dataTransfer.setData('text/plain', ''); };
       row.ondragover = e => { if (dragged) e.preventDefault(); };
       row.ondrop = e => {
@@ -415,12 +552,15 @@ FH.editor = (function () {
     canvas.on('after:render', drawGuides);
     canvas.on('mouse:up', () => { if (guides.x.length || guides.y.length) { guides = noGuides(); canvas.requestRenderAll(); } });
     // Events without a pointer event come from our own redraws and are ignored.
-    canvas.on('selection:created', e => { if (e.e) select(e.selected[0].layerId); });
-    canvas.on('selection:updated', e => { if (e.e) select(e.selected[0].layerId); });
+    // Fabric still picks up a single item pressed outside the current selection.
+    const taken = e => { if (e.e) selectMany(canvas.getActiveObjects().map(o => o.layerId)); };
+    canvas.on('selection:created', taken);
+    canvas.on('selection:updated', taken);
     canvas.on('selection:cleared', e => { if (e.e) select(null); });
+    (els.area || els.stage).addEventListener('mousedown', pressed, true);
     canvas.on('mouse:down', e => {
       hideMenu();
-      if (e.e.button === 2 && e.target) { showMenu(e.e, e.target.layerId); return; }
+      if (e.e.button === 2 && e.target) { showMenu(e.e, e.target.getObjects ? null : e.target.layerId); return; }
       if (!panId) return;
       if (!e.target || e.target.layerId !== panId) { pan(null); return; }
       const l = find(panId);
@@ -461,7 +601,7 @@ FH.editor = (function () {
     if (active && active.isEditing) active.exitEditing();
     artwork = next; getAsset = assets;
     FH.upgradeScene(artwork.scene);
-    selected = null; panId = null; panStart = null; undoStack = []; redoStack = []; pending = null; guides = noGuides();
+    picks = []; panId = null; panStart = null; undoStack = []; redoStack = []; pending = null; guides = noGuides();
     canvas.discardActiveObject();
     canvas.remove(...canvas.getObjects());
     fit(); list(); emit(selectFns, null); emit(historyFns);
@@ -479,18 +619,19 @@ FH.editor = (function () {
   }
 
   return {
-    mount, open, addImage, slotAt, pan, panning: () => panId, select, add, update, remove, reorder, duplicate, startTyping, commit,
+    mount, open, addImage, slotAt, pan, panning: () => panId, select, selectMany, add, update, remove, removeMany, reorder, duplicate, duplicateMany, startTyping, commit,
+    selection: () => [...picks],
     close: () => {
       const active = canvas.getActiveObject();
       if (active && active.isEditing) active.exitEditing();
-      commit(); hideMenu(); panId = null; selected = null;
+      commit(); hideMenu(); panId = null; picks = [];
       canvas.discardActiveObject();
       artwork = null;
     },
     artwork: () => artwork,
     scene: () => artwork.scene,
     canvas: () => canvas,
-    selected: () => (artwork ? find(selected) : null),
+    selected: () => (artwork ? only() : null),
     ready: () => rendering,
     guides: () => guides,
     undo: () => travel(undoStack, redoStack),

@@ -17,7 +17,7 @@
 
   FH.icons(document);
   $('mode').onclick = () => FH.theme.toggle();
-  FH.editor.mount({ stage: $('stage'), layers: $('layers') });
+  FH.editor.mount({ stage: $('stage'), area: $('stageWrap'), layers: $('layers') });
   FH.panel.mount($('right'));
 
   const saver = FH.store.autosave(() => FH.editor.artwork(), status => {

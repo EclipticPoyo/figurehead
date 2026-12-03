@@ -355,12 +355,23 @@ FH.panel = (function () {
 
   const sections = { text, image, fade, shape };
 
+  function several(chosen) {
+    heading(`${chosen.length} items selected`);
+    add(el('p', { className: 'empty', textContent: 'Drag to move them together, or drag a corner to resize them.' }));
+    const ids = chosen.map(l => l.id);
+    const action = (label, icon, fn) => { const b = el('button', { type: 'button', textContent: label, onclick: () => fn(ids) }); b.prepend(FH.icon(icon)); return b; };
+    const buttons = el('div', { className: 'actions' });
+    buttons.append(action('Duplicate', 'copy', FH.editor.duplicateMany), action('Delete', 'trash', FH.editor.removeMany));
+    add(buttons);
+  }
+
   function show(layer) {
     if (!root) return;
     if (!current || !layer || current.id !== layer.id) FH.colour.close();
-    current = layer;
+    current = Array.isArray(layer) ? null : layer;
     root.innerHTML = '';
     body = null;
+    if (Array.isArray(layer)) return several(layer);
     if (!layer) { root.appendChild(el('p', { className: 'empty', textContent: 'Click something on the artwork to edit it.' })); return; }
     if (layer.locked) { root.appendChild(el('p', { className: 'empty', textContent: 'This layer is locked. Unlock it in the layer list to edit it.' })); return; }
     if (sections[layer.type]) sections[layer.type]();
