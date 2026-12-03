@@ -33,6 +33,34 @@ FH.templates = (function () {
   ];
   const gold = '#d9b46a';
 
+  // Vaporwave: the picture is a setting sun, striped, over a neon grid running to the horizon.
+  const ramp = (...colours) => ({ c1: colours[0], c2: colours[colours.length - 1], angle: 90, stops: colours.map((color, i) => ({ at: i / (colours.length - 1), color })) });
+  function vaporwave() {
+    const locked = { locked: true }, horizon = 720, depth = 1080 - horizon;
+    const paint = (name, left, top, w, h, fill, o) => box(left, top, w, h, fill.c1, { name, fill, ...locked, ...o });
+    // Lines fanning out from the middle of the horizon to points along the bottom edge.
+    const ray = bottom => {
+      const dx = bottom - 960, length = Math.hypot(dx, depth);
+      return paint('Grid line', 960 + dx / 2 - length / 2, horizon + depth / 2 - 1.5, length, 3, { c1: '#ff4fd8' }, { angle: Math.round(Math.atan2(depth, dx) * 1800 / Math.PI) / 10, opacity: 0.75 });
+    };
+    return [
+      paint('Sky', 0, 0, 1920, horizon, ramp('#12062e', '#4b1a78', '#c83c9c', '#ff9a8b')),
+      circle(960, 450, 620, '#ffd36e'),
+      picture(670, 160, 580, 580, { crop: 'ellipse' }),
+      // The sun's stripes, thicker toward the horizon, each only as wide as the sun at that height.
+      ...[[556, 8, '#a63897'], [600, 12, '#c03f9a'], [646, 17, '#d8599b'], [692, 22, '#ee7e94']].map(([top, h, colour]) => {
+        const half = Math.floor(Math.sqrt(310 ** 2 - (top + h / 2 - 450) ** 2));
+        return paint('Stripe', 960 - half, top, half * 2, h, { c1: colour });
+      }),
+      paint('Floor', 0, horizon, 1920, depth, ramp('#3a0d5e', '#0d0221')),
+      ...[-1920, -1280, -800, -440, -150, 150, 440, 800, 1280, 1920].map(d => ray(960 + d * 1.15)),
+      ...[736, 760, 796, 848, 922, 1024].map(top => paint('Grid line', 0, top, 1920, 3, { c1: '#ff4fd8' }, { opacity: 0.75 })),
+      paint('Horizon', 0, horizon - 3, 1920, 6, { c1: '#6ff7ff' }),
+      line(96, { name: 'Browse', text: 'BROWSE', font: 'Montserrat', size: 34, spacing: 26, align: 'center', x: 960, fill: { c1: '#6ff7ff' }, glow: { blur: 18, color: '#00d9ff' } }),
+      title(975, { align: 'center', x: 960, font: 'Russo One', size: 190, spacing: 14, fill: ramp('#ffffff', '#8ff4ff', '#ff71ce'), outline: { width: 3, color: '#2b0a4f' }, glow: { blur: 30, color: '#ff2fd0' } }),
+    ];
+  }
+
   const builtin = [
     // The demo's Style A: title baseline 70 from the bottom, 70 from the left, "BROWSE" above it.
     make('cover', 'classic', 'Classic', [
@@ -101,6 +129,7 @@ FH.templates = (function () {
       title(570, { text: 'Movies', x: 100, font: 'Inter', size: 100, spacing: 0 }),
       box(104, 610, 70, 7, '#e0a36b'),
     ], '#16181d'),
+    make('cover', 'vaporwave', 'Vaporwave', vaporwave(), '#12062e'),
     make('poster', 'one-sheet', 'Classic one-sheet', [
       full(1000, 1500),
       fade({ x: 500, y: 1100, w: 1000, h: 800, opacity: 0.85 }),
