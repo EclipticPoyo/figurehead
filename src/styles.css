@@ -10,7 +10,7 @@ button,input[type=text],input[type=number],select{font:inherit;color:inherit;bac
 button{cursor:pointer}
 button:hover:not(:disabled){background:rgba(255,255,255,.14)}
 button:disabled{opacity:.4;cursor:default}
-button.on,button.primary,button.primary:hover:not(:disabled){background:var(--accent);border-color:var(--accent)}
+button.on,button.primary,button.primary:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:#fff}
 select option{background:#22222c}
 input[type=color]{width:32px;height:30px;padding:0;border:0;background:none;cursor:pointer;flex:none}
 input[type=range]{accent-color:var(--accent);min-width:0;width:100%;margin:0}
@@ -56,7 +56,8 @@ nav:has(~ .editorbar[hidden]){flex:1}
 .name{margin-top:8px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .type{color:var(--muted);font-size:12px}
 .actions{display:flex;gap:6px;margin-top:8px}
-.nothing{text-align:center;margin-top:15vh;color:var(--muted)}
+.nothing{text-align:center;margin-top:15vh;color:#b4b4c2;font-size:15px}
+.nothing button{padding:10px 22px}
 h3{font-size:14px;margin:0 0 10px}
 .choices{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:28px}
 .choices input[type=number]{width:100px}
