@@ -8,6 +8,7 @@
 <script src="../src/editor.js"></script>
 <script src="../src/panel.js"></script>
 <script src="../src/store.js"></script>
+<script src="../src/templates.js"></script>
 <script src="../src/gallery.js"></script>
 <script>
 'use strict';
@@ -588,6 +589,72 @@ test('panel_matches_layer_type', async () => {
   E().select(i.id); assertEqual(showing(), ['IMAGE', 'ADJUST']);
   E().select(f.id); assertEqual(showing(), ['FADE']);
   E().select(null); assertEqual(showing(), []);
+});
+
+// ---- templates ----
+test('three_builtins_per_type', async () => {
+  for (const type of ['cover', 'poster', 'banner']) {
+    const own = FH.templates.builtin.filter(t => t.type === type);
+    assertEqual(own.length, 3);
+    own.forEach(t => assert(FH.validScene(t.scene) && t.builtin && t.width === FH.TYPES[type].w && t.height === FH.TYPES[type].h, t.name));
+  }
+  assertEqual(FH.templates.builtin[0].name, 'Style A');
+});
+
+test('builtins_have_no_assets', async () => {
+  FH.templates.builtin.forEach(t => {
+    assert(t.scene.layers.some(l => l.type === 'image'), t.name + ' has no slot');
+    assert(t.scene.layers.every(l => !l.assetId), t.name + ' carries a picture');
+  });
+});
+
+test('instantiate_gives_new_ids_and_does_not_mutate', async () => {
+  const t = FH.templates.builtin[0], before = JSON.stringify(t);
+  const a = FH.templates.instantiate(t), b = FH.templates.instantiate(t);
+  const ids = x => x.scene.layers.map(l => l.id);
+  assert(a.id !== b.id && ids(a).every(id => !ids(b).includes(id) && !ids(t).includes(id)), 'ids reused');
+  a.scene.layers.at(-1).text = 'CHANGED'; a.scene.layers.at(-1).fill.c1 = '#ff0000';
+  assertEqual(JSON.stringify(t), before);
+  assertEqual([a.type, a.width, a.height], ['cover', 1920, 1080]);
+});
+
+test('from_artwork_empties_slots', async () => {
+  const a = art([FH.newLayer('image', { assetId: 'abc', zoom: 3, px: 0 }), FH.newLayer('text', { text: 'Keep', fill: { c2: '#ff0000' } })], 'poster');
+  const t = FH.templates.fromArtwork(a, 'Mine');
+  assertEqual([t.name, t.type, t.builtin], ['Mine', 'poster', false]);
+  assertEqual([t.scene.layers[0].assetId, t.scene.layers[0].zoom, t.scene.layers[0].px], [null, 1, 0.5]);
+  assertEqual([t.scene.layers[1].text, t.scene.layers[1].fill.c2], ['Keep', '#ff0000']);
+  assertEqual(a.scene.layers[0].assetId, 'abc');
+});
+
+test('builtin_cannot_be_deleted', async () => {
+  await freshStore();
+  const mine = FH.templates.fromArtwork(art([], 'banner'), 'Mine');
+  await FH.templates.save(mine);
+  assertEqual((await FH.templates.list('banner')).length, 4);
+  await rejects(FH.templates.remove(FH.templates.builtin[0].id), "Built-in templates can't be deleted.");
+  await FH.templates.remove(mine.id);
+  assertEqual((await FH.templates.list('banner')).length, 3);
+});
+
+test('left_aligned_title_keeps_its_left_edge', async () => {
+  const a = FH.templates.instantiate(FH.templates.builtin[0]);
+  const title = a.scene.layers.at(-1);
+  await openEditor();
+  await E().open(a, noAsset);
+  const left = () => objectFor(title.id).getBoundingRect().left;
+  assert(Math.abs(left() - 70) < 2, 'title starts at ' + left());
+  E().update(title.id, { text: 'DOCUMENTARIES' }); await E().ready();
+  assert(Math.abs(left() - 70) < 2, 'longer title moved to ' + left());
+});
+
+test('add_image_fills_an_empty_slot', async () => {
+  await openEditor('cover', [], undefined, fromAssets);
+  await E().open(FH.templates.instantiate(FH.templates.builtin[0]), fromAssets);
+  const count = E().scene().layers.length;
+  await E().addImage(await imageFile(300, 200));
+  assertEqual(E().scene().layers.length, count);
+  assert(E().scene().layers[0].assetId, 'slot still empty');
 });
 
 // ---- runner ----

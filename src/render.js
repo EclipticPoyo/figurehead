@@ -98,8 +98,8 @@ FH.textProps = function (l) {
     ? new fabric.Gradient({ type: 'linear', gradientUnits: 'percentage', coords: { x1: 0, y1: 0, x2: 0, y2: 1 }, colorStops: [{ offset: 0, color: l.fill.c1 }, { offset: 1, color: l.fill.c2 }] })
     : l.fill.c1;
   return {
-    ...centred(l), fontFamily: l.font, fontWeight: FH.fontWeight(l.font), fontSize: l.size,
-    charSpacing: l.size ? l.spacing / l.size * 1000 : 0, textAlign: 'center', fill,
+    ...centred(l), originX: l.align, fontFamily: l.font, fontWeight: FH.fontWeight(l.font), fontSize: l.size,
+    charSpacing: l.size ? l.spacing / l.size * 1000 : 0, textAlign: l.align, fill,
     stroke: l.outline.width > 0 ? l.outline.color : null, strokeWidth: l.outline.width > 0 ? l.outline.width * 2 : 0,
     paintFirst: 'stroke', strokeLineJoin: 'round',
     shadow: l.shadow.on ? new fabric.Shadow({ color: l.shadow.color, blur: l.shadow.blur, offsetX: l.shadow.dx, offsetY: l.shadow.dy }) : null,

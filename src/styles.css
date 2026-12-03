@@ -67,3 +67,10 @@ h3{font-size:14px;margin:0 0 10px}
 .presets button{height:38px;padding:0;font:18px Anton,Impact,sans-serif;background:#0f0f14}
 .add button{padding:6px 2px;white-space:nowrap}
 .line button{flex:none}
+.template{display:flex;flex-direction:column;align-items:center;gap:4px}
+.pick{padding:4px;line-height:0}
+.pick img{width:232px;height:auto;border-radius:6px}
+.choices[data-type=poster] .pick img{width:152px}
+.choices[data-type=banner] .pick img{width:412px}
+.choices[data-type=custom] .pick img{width:auto;max-width:232px;max-height:200px}
+#toast{white-space:nowrap}

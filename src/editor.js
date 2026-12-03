@@ -147,7 +147,8 @@ FH.editor = (function () {
     for (const fn of assetFns) await fn(asset);
     if (artwork !== target) return; // another artwork was opened while the picture loaded
     const picture = { assetId: asset.id, name: file.name || 'Image', zoom: 1, px: 0.5, py: 0.5 };
-    const slot = slotId ? find(slotId) : null;
+    // With no slot named, the first empty one takes the picture.
+    const slot = slotId ? find(slotId) : layers().find(l => l.type === 'image' && !l.assetId && !l.locked && !l.hidden);
     if (slot && slot.type === 'image') { update(slot.id, picture); selected = null; select(slot.id); return; }
     const { width: W, height: H } = artwork;
     const first = !layers().some(l => l.type === 'image');
@@ -192,11 +193,13 @@ FH.editor = (function () {
   }
 
   // ---- canvas events ----
+  const tidy = v => Math.round(v * 1000) / 1000;
   function moving(obj) {
     const t = SNAP_PX / canvas.getZoom(), cx = artwork.width / 2, cy = artwork.height / 2;
-    guides = { x: Math.abs(obj.left - cx) <= t, y: Math.abs(obj.top - cy) <= t };
-    if (guides.x) obj.set('left', cx);
-    if (guides.y) obj.set('top', cy);
+    const c = obj.getCenterPoint();
+    guides = { x: Math.abs(c.x - cx) <= t, y: Math.abs(c.y - cy) <= t };
+    if (guides.x) obj.set('left', tidy(obj.left + cx - c.x));
+    if (guides.y) obj.set('top', tidy(obj.top + cy - c.y));
     if (guides.x || guides.y) obj.setCoords();
   }
 

@@ -16,7 +16,7 @@ FH.newId = () => crypto.randomUUID();
 // Fresh defaults each call, so layers never share nested objects.
 const DEFAULTS = {
   text: () => ({
-    text: 'New text', font: 'Anton', size: 160, spacing: 0,
+    text: 'New text', font: 'Anton', size: 160, spacing: 0, align: 'center', // 'left': x is the left edge, so typing grows rightwards
     fill: { c1: '#ffffff', c2: null },
     outline: { width: 0, color: '#000000' },
     shadow: { on: false, blur: 12, dx: 0, dy: 6, color: '#000000' },

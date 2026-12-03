@@ -76,6 +76,14 @@
   FH.editor.onHistory(() => { $('undo').disabled = !FH.editor.canUndo(); $('redo').disabled = !FH.editor.canRedo(); });
   FH.editor.onMessage(toast);
 
+  $('saveTemplate').onclick = async () => {
+    const a = FH.editor.artwork();
+    const name = (prompt('Template name', a.name) || '').trim();
+    if (!name) return;
+    try { await FH.templates.save(FH.templates.fromArtwork(a, name.slice(0, 60))); toast('Template saved. Find it under + New.'); }
+    catch (e) { toast("Couldn't save the template: " + FH.store.reason(e)); }
+  };
+
   $('undo').onclick = () => FH.editor.undo();
   $('redo').onclick = () => FH.editor.redo();
   $('artName').oninput = e => { FH.editor.artwork().name = e.target.value; saver.touch(); };

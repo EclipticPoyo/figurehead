@@ -67,8 +67,30 @@ FH.gallery = (function () {
     root.append(el('div', { className: 'cards' }, ...items.map(card)));
   }
 
-  // The New screen: a type, then a blank canvas (templates are added alongside).
-  function showNew(element, onCreate) {
+  function templateCard(t, onCreate, redraw) {
+    const img = el('img', { alt: t.name });
+    FH.thumbnail(t, getAsset, 480).then(blob => {
+      img.onload = () => URL.revokeObjectURL(img.src);
+      img.src = URL.createObjectURL(blob);
+    }).catch(e => console.error(e));
+    const card = el('div', { className: 'template' },
+      el('button', { className: 'pick', title: 'Use ' + t.name, onclick: () => onCreate(FH.templates.instantiate(t)) }, img),
+      el('span', { textContent: t.name }));
+    if (!t.builtin) {
+      card.append(el('button', { textContent: 'Delete', onclick: async () => {
+        if (!confirm(`Delete the template "${t.name}"?`)) return;
+        await FH.templates.remove(t.id);
+        redraw();
+      } }));
+    }
+    return card;
+  }
+
+  // The New screen: a type, then a template or a blank canvas.
+  let newTicket = 0;
+  async function showNew(element, onCreate) {
+    const ticket = ++newTicket;
+    const rows = {};
     element.innerHTML = '';
     for (const type of ['cover', 'poster', 'banner', 'custom']) {
       const size = FH.TYPES[type];
@@ -85,7 +107,14 @@ FH.gallery = (function () {
         row.append(blank);
       }
       row.dataset.type = type;
+      rows[type] = row;
       element.append(heading, row);
+    }
+    for (const [type, row] of Object.entries(rows)) {
+      // Without storage the built-ins still work.
+      const list = await FH.templates.list(type).catch(() => FH.templates.builtin.filter(t => t.type === type));
+      if (ticket !== newTicket) return;
+      row.append(...list.map(t => templateCard(t, onCreate, () => showNew(element, onCreate))));
     }
   }
 
