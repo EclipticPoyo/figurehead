@@ -88,7 +88,9 @@ FH.send = (function () {
         if (gone()) return;
         FH.jellyfin.remember(url);
         server.value = url;
-        body.replaceChildren(el('p', { className: 'code', textContent: code }), el('p', { textContent: HELP }));
+        // The address could have been swapped for a relay's, which would show a real code.
+        body.replaceChildren(el('p', { className: 'where', textContent: `Only approve this code if your server is ${new URL(url).host}.` }),
+          el('p', { className: 'code', textContent: code }), el('p', { textContent: HELP }));
         say('Waiting for you to approve the code…');
         const deadline = Date.now() + approveMs;
         for (;;) {
@@ -97,6 +99,7 @@ FH.send = (function () {
           if (Date.now() >= deadline) return end(EXPIRED);
           const yes = await who.approved(secret);
           if (gone()) return;
+          if (Date.now() >= deadline) return end(EXPIRED);
           if (yes) break;
         }
         const { admin } = await who.signIn(secret);
@@ -149,7 +152,10 @@ FH.send = (function () {
       go.disabled = true;
       for (const r of rows) r.select.disabled = true;
       say('Sending…');
+      let silent = false;
       for (const r of rows.filter(x => x.select.value)) {
+        // Waiting out every cover would hold the sign-in open long after the user left.
+        if (silent) { r.result.textContent = 'Not sent'; continue; }
         const library = r.select.value;
         r.result.textContent = 'Sending…';
         try {
@@ -161,6 +167,7 @@ FH.send = (function () {
         } catch (e) {
           if (mine !== turn) return;
           r.result.textContent = 'Failed: ' + e.message;
+          silent = !!e.noAnswer;
         }
       }
       go.remove();

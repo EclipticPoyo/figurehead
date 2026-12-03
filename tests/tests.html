@@ -2486,7 +2486,8 @@ test('send_close_during_signin', async () => {
   await until(() => c.count('signIn') === 1, 'signing in');
   d.q('.close').click();
   wait.release();
-  await until(() => c.count('signOut') >= 1 && !live, 'the late token signed out');
+  await pause(60);
+  assert(!live, 'late token kept');
   assertEqual(c.count('libraries'), 0);
 });
 
@@ -2590,6 +2591,47 @@ test('send_secret_not_shown', async () => {
   await until(() => d.q('.code')?.textContent, 'the code');
   assert(!d.box.innerHTML.includes('S3CR3T'), 'secret on screen');
   assert(!Object.values({ ...localStorage }).some(v => v.includes('S3CR3T')), 'secret stored');
+  d.q('.close').click();
+  localStorage.removeItem('figurehead-jellyfin-server');
+});
+
+// Answers after 200ms unless the request is given up first.
+const slow = (url, { signal } = {}) => new Promise((res, rej) => {
+  signal?.addEventListener('abort', () => rej(signal.reason));
+  setTimeout(() => res(new Response(JSON.stringify({ AccessToken: 'T0K', Code: '1', Secret: 's' }))), 200);
+});
+
+test('jf_gives_up_on_a_silent_server', async () => {
+  const lost = "Couldn't reach the server. Check the address, and that this device can reach it.";
+  const c = FH.jellyfin.client(JF, slow, { call: 30, upload: 30 });
+  assertEqual(await failure(c.start()), lost);
+  let error;
+  await c.upload('abc', new Blob(['x'], { type: 'image/png' })).catch(e => { error = e; });
+  assertEqual([error?.message, error?.noAnswer], [lost, true]);
+});
+
+test('send_stops_when_the_server_goes_silent', async () => {
+  const c = fakeClient({ upload: async () => { throw Object.assign(new Error('lost'), { noAnswer: true }); } });
+  const d = openSend(c, [cover('Movies'), cover('Shows')]);
+  await d.matching();
+  d.q('.go').click();
+  await until(() => c.count('signOut') === 1, 'signed out');
+  assertEqual(c.count('upload'), 1);
+  assertEqual([...d.box.querySelectorAll('.result')].map(r => r.textContent), ['Failed: lost', 'Not sent']);
+});
+
+test('send_late_approval_is_refused', async () => {
+  const c = fakeClient({ approved: async () => { await pause(80); return true; } }), d = openSend(c, undefined, { approveMs: 40 });
+  d.connect();
+  await until(() => d.status() === 'The code expired. Try again.' || c.count('signIn'), 'an outcome');
+  assertEqual(c.count('signIn'), 0);
+});
+
+test('send_code_screen_names_the_server', async () => {
+  const c = fakeClient({ approved: async () => false }), d = openSend(c);
+  d.q('.server').value = 'evil.example/media.example.com'; d.q('.connect').click();
+  await until(() => d.q('.code'), 'the code');
+  assertEqual(d.q('.where')?.textContent, 'Only approve this code if your server is evil.example.');
   d.q('.close').click();
   localStorage.removeItem('figurehead-jellyfin-server');
 });

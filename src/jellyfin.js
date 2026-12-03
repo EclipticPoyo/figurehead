@@ -21,21 +21,23 @@ FH.jellyfin = (function () {
   const saved = () => { try { return address(localStorage.getItem(KEY) || '') || ''; } catch (e) { return ''; } };
   const remember = url => { try { localStorage.setItem(KEY, url); } catch (e) { /* storage blocked */ } };
 
-  function client(server, fetchFn = (...a) => fetch(...a)) {
+  // `limits` (ms): no request waits for ever, or an upload could keep the sign-in open unattended.
+  function client(server, fetchFn = (...a) => fetch(...a), limits = { call: 30000, upload: 120000 }) {
     const device = FH.newId();
     let token = '';
 
     const authorization = () => `MediaBrowser Client="Figurehead", Device="Figurehead", DeviceId="${device}", Version="1"`
       + (token ? `, Token="${token}"` : '');
 
-    async function send(path, { headers = {}, ...options } = {}) {
+    async function send(path, { headers = {}, limit = limits.call, ...options } = {}) {
       try {
         return await fetchFn(server + path, {
           ...options,
           headers: { ...headers, Authorization: authorization() },
           cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(limit),
         });
-      } catch (e) { throw new Error(UNREACHABLE); }
+      } catch (e) { throw Object.assign(new Error(UNREACHABLE), { noAnswer: true }); }
     }
     // Error text never includes what the server said back.
     async function call(path, options, refused) {
@@ -78,7 +80,7 @@ FH.jellyfin = (function () {
         reader.readAsDataURL(blob);
       });
       await call(`/Items/${encodeURIComponent(id)}/Images/Primary`, {
-        method: 'POST', headers: { 'Content-Type': blob.type }, body: url.slice(url.indexOf(',') + 1),
+        method: 'POST', limit: limits.upload, headers: { 'Content-Type': blob.type }, body: url.slice(url.indexOf(',') + 1),
       });
     }
     // True once the session is certainly over.
