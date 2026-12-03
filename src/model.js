@@ -12,7 +12,7 @@ FH.FONTS = [
 ];
 FH.fontWeight = name => (FH.FONTS.find(f => f.name === name) || { w: 400 }).w;
 // The curve a text layer is drawn with: only a single line of two or more letters bends.
-FH.curveOf = l => (!l.text || l.text.includes('\n') || [...l.text].length < 2 ? 0 : Math.min(180, Math.max(-180, l.curve || 0)));
+FH.curveOf = l => (!l.text || l.text.includes('\n') || [...l.text].length < 2 ? 0 : Math.min(360, Math.max(-360, l.curve || 0)));
 // A picture slot with nothing in it is a place to drop a picture, not yet a layer.
 FH.isSlot = l => l.type === 'image' && !l.assetId;
 FH.newId = () => crypto.randomUUID();

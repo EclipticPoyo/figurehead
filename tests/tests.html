@@ -2699,7 +2699,7 @@ test('curve_value', async () => {
   const layer = arc(); delete layer.curve;
   FH.upgradeScene({ layers: [layer] });
   assertEqual(layer.curve, 0);
-  assertEqual([200, -999, 90].map(curve => FH.curveOf(arc({ curve }))), [180, -180, 90]);
+  assertEqual([400, -999, 270].map(curve => FH.curveOf(arc({ curve }))), [360, -360, 270]);
   assertEqual([FH.curveOf(arc({ curve: 90, text: 'A\nB' })), FH.curveOf(arc({ curve: 90, text: 'A' })), FH.curveOf(arc({ curve: 90, text: '' }))], [0, 0, 0]);
 });
 
@@ -2712,7 +2712,7 @@ test('curve_arches_and_smiles', async () => {
 });
 
 test('curve_is_not_clipped', async () => {
-  for (const curve of [15, 180, -180]) {
+  for (const curve of [15, 180, -180, 270, 360, -360]) {
     const o = await FH.makeObject(arc({ curve, glow: { blur: 0, color: '#000000' }, outline: { width: 10, color: '#ffffff' } }), noAsset, true);
     const own = await inkOf(arc({ curve, outline: { width: 10, color: '#ffffff' } }));
     const box = o.getBoundingRect();
@@ -2753,7 +2753,7 @@ test('curve_slider', async () => {
   E().select(layer.id);
   await settle();
   const slider = () => settings().querySelector('input[type=range][data-path="curve"]');
-  assertEqual([slider()?.min, slider()?.max], ['-180', '180']);
+  assertEqual([slider()?.min, slider()?.max], ['-360', '360']);
   E().update(layer.id, { text: 'A\nB' });
   E().select(layer.id);
   await settle();
@@ -2774,12 +2774,19 @@ test('curve_smile_gives_letters_room', async () => {
 });
 
 test('curve_letters_stay_in_order', async () => {
-  for (const curve of [90, -90]) for (const spacing of [-4, 0, 40]) {
+  for (const curve of [90, -90, 270, 360, -360]) for (const spacing of [-4, 0, 40]) {
     const o = await FH.makeObject(arc({ curve, spacing }), noAsset, true);
-    o.measureLine(0);
-    const at = o.__charBounds[0].slice(0, 9).map(b => b.renderLeft);
-    assert(at.every((x, i) => !i || x > at[i - 1]), 'wrapped at ' + [curve, spacing]);
+    // Fabric wraps letters round to the other end of a path that is even slightly too short.
+    assert(o._measureLine(0).width <= o.path.segmentsInfo.at(-1).length, 'wraps at ' + [curve, spacing]);
   }
+});
+
+test('curve_full_circle', async () => {
+  // All the way round, the ink is about as tall as it is wide, and centred on the layer.
+  const ring = await inkOf(arc({ text: 'AROUND THE WHOLE CIRCLE • ', curve: 360, size: 90 }));
+  const w = ring.right - ring.left, h = ring.bottom - ring.top;
+  assert(w > 300 && Math.abs(w - h) < w * 0.08, 'not round: ' + [w, h]);
+  assert(Math.abs((ring.left + ring.right) / 2 - 960) < 30 && Math.abs((ring.top + ring.bottom) / 2 - 540) < 30, 'off centre');
 });
 
 // ---- runner ----

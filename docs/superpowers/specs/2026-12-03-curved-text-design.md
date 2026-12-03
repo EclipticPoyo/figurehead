@@ -7,7 +7,7 @@ Let a title arch or smile, which the editor can't do today.
 ## Behaviour
 
 - A **Curve** slider under Spacing in the text settings. Middle (0) is straight; right arches, left smiles.
-- The number is the angle of the arc the line covers, from -180 to 180 (a half circle).
+- The number is the angle of the arc the line covers, from -360 to 360 (a full circle; the owner asked for this after trying the half circle). Rotating the layer chooses where a circle starts.
 - Outline, shadow, glow, gradient and spacing keep working. The screen, thumbnails, exports, sets and sent covers all match.
 - While typing, the text is straight; it curves again when typing ends.
 - Text with more than one line stays straight, and the slider is not offered for it.
@@ -16,7 +16,7 @@ Let a title arch or smile, which the editor can't do today.
 
 ## Not included
 
-Full circles, text round a badge, and a drag handle on the canvas.
+A separate circle-size control for badges, and a drag handle on the canvas.
 
 ## Approaches
 

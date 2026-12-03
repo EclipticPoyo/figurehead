@@ -21,7 +21,8 @@ FH.GlowText = class extends fabric.IText {
 
   // Bends the line into an arc of `degrees`. A pixel of slack: on a path even slightly too short, Fabric wraps a letter round to the other end.
   curve(degrees) {
-    const t = Math.abs(degrees) * Math.PI / 180, up = degrees > 0, spacing = this.charSpacing;
+    // A whole circle would start and end on the same point, which no single arc can describe.
+    const t = Math.min(Math.abs(degrees), 359.9) * Math.PI / 180, up = degrees > 0, spacing = this.charSpacing;
     // The tops of smiling letters lean together; spread them by about what the inner arc loses (0.75 is a cap's height).
     if (!up) {
       this.set('charSpacing', spacing + t * 750 / [...this.text].length);
@@ -31,7 +32,7 @@ FH.GlowText = class extends fabric.IText {
     const x = r * Math.sin(t / 2), y = (up ? 1 : -1) * r * (1 - Math.cos(t / 2));
     const align = this.textAlign, anchor = { left: this.left, top: this.top };
     this.straight = { textAlign: align, charSpacing: spacing, ...anchor };
-    this.set({ path: new fabric.Path(`M ${-x} ${y} A ${r} ${r} 0 0 ${up ? 1 : 0} ${x} ${y}`, { visible: false }), textAlign: 'center' });
+    this.set({ path: new fabric.Path(`M ${-x} ${y} A ${r} ${r} 0 ${t > Math.PI ? 1 : 0} ${up ? 1 : 0} ${x} ${y}`, { visible: false }), textAlign: 'center' });
     this.initDimensions();
     // Left-aligned text keeps its start where the layer is, not the edge of the padded box.
     this.nudge = this.originX === 'left' ? this.fontSize * 1.2 : 0;
