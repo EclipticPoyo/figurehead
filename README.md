@@ -10,6 +10,8 @@ Make library covers, posters and banners from your own pictures and words, and a
 
 ## Make something
 
+![The editor with a set of covers open](examples/screenshots/editor.png)
+
 1. **+ New**, then pick a type and a template, or a blank canvas.
 
    | Type | Size |
@@ -41,6 +43,8 @@ Ctrl+scroll zooms, Space+drag pans, Ctrl + and − zoom, Ctrl 0 fits and Ctrl 1 
 
 ## Sets
 
+![Four covers made as one set](examples/screenshots/covers.png)
+
 A set is several covers sharing one design.
 
 1. **+ New** → **Make a set**. Name it, list the titles one per line, and pick a type and template.
@@ -52,6 +56,8 @@ The title words, the picture and its zoom and position belong to the cover you a
 The strip also adds, renames, reorders and removes covers. **Detach** turns one into a separate artwork. **Export set** downloads a zip with one file per cover.
 
 ## Send to Jellyfin
+
+![Matching four covers to server libraries](examples/screenshots/send.png)
 
 Covers that are 16:9 (the Cover and Thumbnail sizes) can go straight to your libraries.
 
@@ -65,6 +71,8 @@ Your browser may ask to let the page access devices on your local network; allow
 **What it can access:** Jellyfin has no covers-only permission, so while you are signed in the page has full administrator access. Figurehead signs out after sending, when you close the screen, and after 5 minutes without activity. No password or API key is typed in, and only the server address is remembered. If the browser closes unexpectedly, or sign-out fails, remove **Figurehead** under Dashboard → Devices.
 
 ## Your work
+
+![The My artwork screen](examples/screenshots/my-artwork.png)
 
 Artwork is saved automatically in the browser you are using. Clearing the browser's site data deletes it.
 
