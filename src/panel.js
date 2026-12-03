@@ -79,7 +79,8 @@ FH.panel = (function () {
 
   function select(path, options) {
     const s = el('select');
-    options.forEach(o => s.add(new Option(o, o)));
+    // An option is its value, or [value, label].
+    options.forEach(o => s.add(Array.isArray(o) ? new Option(o[1], o[0]) : new Option(o, o)));
     s.value = read(path);
     s.onchange = () => set(path, s.value, true);
     s.dataset.path = path;
@@ -310,7 +311,10 @@ FH.panel = (function () {
     row('Zoom', range('zoom', 1, 4, 0.01));
     const panning = FH.editor.panning() === current.id;
     row('Position', el('button', { textContent: panning ? 'Done' : 'Drag picture', className: panning ? 'on' : '', onclick: () => FH.editor.pan(panning ? null : current.id) }));
-    slant();
+    const crop = select('crop', [['rect', 'Rectangle'], ['ellipse', 'Circle']]);
+    crop.onchange = () => FH.editor.update(current.id, { crop: crop.value }); // rebuilds the panel, as Slant comes and goes
+    row('Crop', crop);
+    if (current.crop !== 'ellipse') slant();
     heading('Adjust');
     row('Brightness', range('adjust.brightness', -0.6, 0.6, 0.01));
     row('Contrast', range('adjust.contrast', -0.6, 0.6, 0.01));

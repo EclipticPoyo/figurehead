@@ -952,7 +952,7 @@ test('corner_resize_snaps_in_proportion', async () => {
 });
 
 // ---- rotation ----
-const old = layer => { const copy = structuredClone(layer); delete copy.angle; delete copy.slant; delete copy.from; return copy; };
+const old = layer => { const copy = structuredClone(layer); delete copy.angle; delete copy.slant; delete copy.from; delete copy.crop; return copy; };
 
 test('artwork_saved_before_new_fields_still_works', async () => {
   const layers = [old(textAt(100, 100)), old(FH.newLayer('image')), old(FH.newLayer('fade', { x: 50, y: 50 }))];
@@ -1063,6 +1063,37 @@ test('huge_slant_is_clamped', async () => {
   const at = await shot([shape({ w: 40, slant: 45 })]);
   assert(isRed(at(100, 50)), 'shape turned inside out');
   assert(isDark(at(75, 50)) && isDark(at(125, 50)), 'spills outside its box');
+});
+
+test('round_crop_cuts_the_picture_and_ignores_slant', async () => {
+  const id = FH.newId(); assets.set(id, await solidBlob(50, 50, '#ff0000'));
+  const pic = o => FH.newLayer('image', { x: 100, y: 50, w: 160, h: 80, assetId: id, ...o });
+  for (const slant of [0, 30]) {
+    const at = await shot([pic({ crop: 'ellipse', slant })], fromAssets);
+    assert(isRed(at(100, 50)) && isRed(at(23, 50)) && isRed(at(100, 13)), 'ellipse not filled');
+    assert(isDark(at(24, 14)) && isDark(at(176, 14)) && isDark(at(24, 86)) && isDark(at(176, 86)), 'corners kept');
+  }
+});
+
+test('pictures_saved_before_crop_stay_rectangles', async () => {
+  const layer = FH.newLayer('image'); delete layer.crop;
+  const scene = { background: '#000000', layers: [layer] };
+  FH.upgradeScene(scene);
+  assertEqual(scene.layers[0].crop, 'rect');
+  assert(FH.validScene(scene), 'not valid after upgrade');
+});
+
+test('crop_is_chosen_in_the_panel', async () => {
+  const id = FH.newId(); assets.set(id, await solidBlob(10, 10, '#ffffff'));
+  const l = FH.newLayer('image', { assetId: id, slant: 20 });
+  await openEditor('cover', [l], undefined, fromAssets);
+  E().select(l.id);
+  const choose = v => { const s = settings().querySelector('[data-path="crop"]'); s.value = v; s.dispatchEvent(new Event('change')); };
+  choose('ellipse');
+  assertEqual(layerById(l.id).crop, 'ellipse');
+  assert(!settings().querySelector('[data-path="slant"]'), 'slant offered for a circle');
+  choose('rect');
+  assertEqual([layerById(l.id).crop, layerById(l.id).slant], ['rect', 20]);
 });
 
 test('add_shape_from_the_editor', async () => {

@@ -31,6 +31,7 @@ const DEFAULTS = {
     assetId: null, w: 800, h: 450, zoom: 1, px: 0.5, py: 0.5,
     adjust: { brightness: 0, contrast: 0, saturation: 0, blur: 0, tintColor: '#7c6cff', tintAmount: 0 },
     slant: 0, // degrees the left and right edges lean
+    crop: 'rect', // 'rect' | 'ellipse', which ignores the slant
   }),
   shape: () => ({
     shape: 'rect', // 'rect' | 'ellipse' | 'line'

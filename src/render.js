@@ -137,7 +137,7 @@ function fadeObject(l) {
 // An image slot with nothing in it: shown while editing, left out of exports.
 FH.SlotRect = class extends fabric.Rect {
   _render(ctx) {
-    FH.slantPath(ctx, this.width, this.height, this.slant);
+    FH.picturePath(ctx, this.width, this.height, this);
     this._renderPaintInOrder(ctx);
     if (!this.labelled) return;
     // High up in the middle, clear of titles laid over the slot. A strip has no room there, so it uses the corner.
@@ -150,7 +150,7 @@ FH.SlotRect = class extends fabric.Rect {
 
 function slotObject(l, labelled) {
   const line = Math.max(1, Math.min(l.w, l.h) * 0.006);
-  return new FH.SlotRect({ labelled, slant: l.slant, objectCaching: false, ...centred(l), width: l.w - line, height: l.h - line, strokeWidth: line, stroke: '#8a8a9c', strokeDashArray: [line * 5, line * 4], fill: 'rgba(255,255,255,0.06)' });
+  return new FH.SlotRect({ labelled, slant: l.slant, crop: l.crop, objectCaching: false, ...centred(l), width: l.w - line, height: l.h - line, strokeWidth: line, stroke: '#8a8a9c', strokeDashArray: [line * 5, line * 4], fill: 'rgba(255,255,255,0.06)' });
 }
 
 // The picture always covers its frame; px and py say which part of the overflow shows.
@@ -172,6 +172,14 @@ FH.slantPath = function (ctx, w, h, slant) {
   ctx.closePath();
 };
 
+const ellipsePath = (ctx, w, h) => { ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); };
+
+// The outline of a picture's frame: an ellipse filling it, or a box that may be slanted.
+FH.picturePath = function (ctx, w, h, { crop, slant }) {
+  if (crop === 'ellipse') ellipsePath(ctx, w, h);
+  else FH.slantPath(ctx, w, h, slant);
+};
+
 // Rectangles, ellipses and lines. Drawn at their current size, so slant and outline don't stretch mid-drag.
 FH.Shape = class extends fabric.Rect {
   _render(ctx) {
@@ -179,7 +187,7 @@ FH.Shape = class extends fabric.Rect {
     const w = this.width * kx, h = this.height * ky;
     ctx.save();
     ctx.scale(1 / kx, 1 / ky);
-    if (l.shape === 'ellipse') { ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); }
+    if (l.shape === 'ellipse') ellipsePath(ctx, w, h);
     else FH.slantPath(ctx, w, h, l.slant);
     let fill = l.fill.c1;
     const stops = FH.stopsOf(l.fill);
@@ -206,14 +214,14 @@ FH.Frame = class extends fabric.Rect {
     const r = FH.coverRect(el.naturalWidth || el.width, el.naturalHeight || el.height, w, h, this.zoom, this.px, this.py);
     ctx.save();
     ctx.scale(1 / kx, 1 / ky);
-    if (this.slant) { FH.slantPath(ctx, w, h, this.slant); ctx.clip(); }
+    if (this.crop === 'ellipse' || this.slant) { FH.picturePath(ctx, w, h, this); ctx.clip(); }
     ctx.drawImage(el, r.sx, r.sy, r.sw, r.sh, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
 };
 
 function imageObject(l, el) {
-  return new FH.Frame({ ...centred(l), width: l.w, height: l.h, strokeWidth: 0, picture: el, zoom: l.zoom, px: l.px, py: l.py, slant: l.slant, objectCaching: false });
+  return new FH.Frame({ ...centred(l), width: l.w, height: l.h, strokeWidth: 0, picture: el, zoom: l.zoom, px: l.px, py: l.py, slant: l.slant, crop: l.crop, objectCaching: false });
 }
 
 FH.makeObject = async function (layer, getAsset, forExport, labels = true) {
