@@ -1,6 +1,6 @@
 ![Four example library covers: Movies, Series, Anime and Music](examples/readme-banner.png)
 
-# Figurehead
+# Figurehead: A lightweight web-based cover art editor for Jellyfin
 
 Design artwork for your Jellyfin server, in your browser. Make matching library covers, posters and a server branding set from your own pictures, then export them or send covers straight to your libraries.
 
