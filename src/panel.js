@@ -5,12 +5,56 @@ FH.panel = (function () {
   let root = null, current = null;
 
   const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-  function heading(text) { root.appendChild(el('h4', { textContent: text })); }
+  let body = null; // the group being filled
+  const closed = new Set(); // groups the user has folded away, kept while switching layers
+  const add = node => (body || root).appendChild(node);
+  // A titled, collapsible part of the panel. Later rows go into it.
+  function heading(text) {
+    const group = el('section', { className: 'group' + (closed.has(text) ? ' closed' : '') });
+    const title = el('button', { type: 'button', textContent: text });
+    title.append(FH.icon('chevron'));
+    title.setAttribute('aria-expanded', String(!closed.has(text)));
+    title.onclick = () => {
+      const shut = group.classList.toggle('closed');
+      if (shut) closed.add(text); else closed.delete(text);
+      title.setAttribute('aria-expanded', String(!shut));
+    };
+    const h = el('h4');
+    h.append(title);
+    body = el('div', { className: 'body' });
+    group.append(h, body);
+    root.appendChild(group);
+  }
   function row(label, ...controls) {
     const d = el('div', { className: 'line' });
-    d.append(el('span', { textContent: label }), ...controls);
-    root.appendChild(d);
+    // A slider alone on its row gets a number box; two sharing a row have no room.
+    const lone = controls.filter(c => c.type === 'range').length === 1;
+    for (const c of controls) if (c.type === 'range') track(c);
+    d.append(el('span', { textContent: label }), ...controls.flatMap(c => (lone && c.type === 'range' ? [c, number(c)] : [c])));
+    add(d);
     return d;
+  }
+
+  // Colours the track up to the thumb.
+  function track(slider) {
+    const paint = () => slider.style.setProperty('--at', (slider.max > slider.min ? (slider.value - slider.min) / (slider.max - slider.min) * 100 : 0) + '%');
+    paint();
+    slider.addEventListener('input', paint);
+  }
+  // A box showing the slider's value, which can be typed into.
+  function number(slider) {
+    const box = el('input', { type: 'number', className: 'num', min: slider.min, max: slider.max, step: slider.step, value: slider.value, ariaLabel: 'Value' });
+    box.dataset.num = slider.dataset.path || '';
+    slider.addEventListener('input', () => { box.value = slider.value; });
+    box.onchange = () => {
+      if (box.value !== '' && Number.isFinite(+box.value)) {
+        slider.value = box.value; // the slider keeps it within limits
+        slider.dispatchEvent(new Event('input'));
+        slider.dispatchEvent(new Event('change'));
+      }
+      box.value = slider.value;
+    };
+    return box;
   }
 
   const patch = (path, value) => path.split('.').reverse().reduce((v, k) => ({ [k]: v }), value);
@@ -59,9 +103,51 @@ FH.panel = (function () {
   const colour = (path, title) => input('color', path, { title });
 
   function toggle(name, on, change) {
-    const b = el('button', { textContent: on ? 'On' : 'Off', className: on ? 'on' : '', onclick: () => FH.editor.update(current.id, change()) });
+    const b = el('button', { type: 'button', className: 'switch', title: name[0].toUpperCase() + name.slice(1), onclick: () => FH.editor.update(current.id, change()) });
+    b.setAttribute('role', 'switch');
+    b.setAttribute('aria-checked', String(on));
     b.dataset.toggle = name;
     return b;
+  }
+
+  // A font list that shows each name in its own font.
+  const face = (node, name) => { node.style.fontFamily = `"${name}"`; node.style.fontWeight = FH.fontWeight(name); };
+  function fontList() {
+    const wrap = el('div', { className: 'fonts' });
+    const button = el('button', { type: 'button', className: 'dropdown', textContent: current.font });
+    button.dataset.path = 'font';
+    button.setAttribute('aria-haspopup', 'listbox');
+    button.setAttribute('aria-expanded', 'false');
+    face(button, current.font);
+    button.append(FH.icon('chevron'));
+    const list = el('div', { className: 'options', hidden: true });
+    list.setAttribute('role', 'listbox');
+    const shut = focus => { list.hidden = true; button.setAttribute('aria-expanded', 'false'); if (focus) button.focus(); };
+    for (const { name } of FH.FONTS) {
+      const option = el('button', { type: 'button', textContent: name, onclick: () => { shut(false); set('font', name, true); show(FH.editor.selected()); } });
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', String(name === current.font));
+      face(option, name);
+      list.appendChild(option);
+    }
+    button.onclick = () => {
+      list.hidden = !list.hidden;
+      button.setAttribute('aria-expanded', String(!list.hidden));
+      if (!list.hidden) list.querySelector('[aria-selected="true"]')?.focus();
+    };
+    wrap.onkeydown = e => {
+      if (list.hidden) return;
+      e.stopPropagation(); // arrows move through the list, not the layer
+      if (e.key === 'Escape') shut(true);
+      const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      const all = [...list.children];
+      all[(all.indexOf(document.activeElement) + by + all.length) % all.length].focus();
+    };
+    wrap.addEventListener('focusout', e => { if (!wrap.contains(e.relatedTarget)) shut(false); });
+    wrap.append(button, list);
+    add(wrap);
   }
 
   function presets() {
@@ -74,7 +160,7 @@ FH.panel = (function () {
       if (p.outline.width) b.style.webkitTextStroke = `1px ${p.outline.color}`;
       grid.appendChild(b);
     }
-    root.appendChild(grid);
+    add(grid);
   }
 
   // ---- gradient ----
@@ -142,7 +228,7 @@ FH.panel = (function () {
       handle.onclick = () => { stopIndex = i; show(FH.editor.selected()); };
       bar.appendChild(handle);
     });
-    root.appendChild(bar);
+    add(bar);
   }
 
   function gradient() {
@@ -176,7 +262,7 @@ FH.panel = (function () {
     row('Stop colour', swatch, remove);
 
     const radial = current.fill.type === 'radial';
-    const directions = el('div', { className: 'directions' });
+    const directions = el('div', { className: 'segmented' });
     for (const [label, angle, title] of [['→', 0, 'Left to right'], ['↓', 90, 'Top to bottom'], ['↘', 45, 'Diagonal down'], ['↗', 315, 'Diagonal up'], ['◎', 'radial', 'From the centre outwards']]) {
       const chosen = angle === 'radial' ? radial : !radial && current.fill.angle === angle;
       const b = el('button', { textContent: label, title, className: chosen ? 'on' : '', onclick: () =>
@@ -188,17 +274,16 @@ FH.panel = (function () {
     if (!radial) row('Angle of fill', range('fill.angle', 0, 359));
   }
 
-  // The solid colour box is only for solid fills; a gradient's colours live on its bar.
-  const solid = () => (current.fill.c2 ? [] : [colour('fill.c1', 'Colour')]);
-
   function text() {
-    heading('TEXT');
-    root.appendChild(select('font', FH.FONTS.map(f => f.name)));
-    row('Size', range('size', 12, 600), ...solid());
+    heading('Text');
+    fontList();
+    row('Size', range('size', 12, 600));
     row('Spacing', range('spacing', -10, 60));
-    heading('EFFECTS');
+    heading('Style');
     presets();
+    if (!current.fill.c2) row('Colour', colour('fill.c1', 'Colour'));
     gradient();
+    heading('Effects');
     row('Outline', range('outline.width', 0, 30), colour('outline.color', 'Outline colour'));
     row('Shadow', toggle('shadow', current.shadow.on, () => ({ shadow: { on: !current.shadow.on } })), colour('shadow.color', 'Shadow colour'));
     if (current.shadow.on) {
@@ -211,7 +296,7 @@ FH.panel = (function () {
   const slant = () => row('Slant', range('slant', -45, 45));
 
   function shape() {
-    heading('SHAPE');
+    heading('Shape');
     if (!current.fill.c2) row('Colour', colour('fill.c1', 'Colour'));
     gradient();
     if (current.shape === 'line') row('Thickness', range('h', 1, 100));
@@ -221,13 +306,13 @@ FH.panel = (function () {
   }
 
   function image() {
-    heading('IMAGE');
-    if (!current.assetId) { root.appendChild(el('p', { className: 'empty', textContent: 'Empty slot. Double-click it, or drop a picture on it.' })); slant(); return; }
+    heading('Image');
+    if (!current.assetId) { add(el('p', { className: 'empty', textContent: 'Empty slot. Double-click it, or drop a picture on it.' })); slant(); return; }
     row('Zoom', range('zoom', 1, 4, 0.01));
     const panning = FH.editor.panning() === current.id;
     row('Position', el('button', { textContent: panning ? 'Done' : 'Drag picture', className: panning ? 'on' : '', onclick: () => FH.editor.pan(panning ? null : current.id) }));
     slant();
-    heading('ADJUST');
+    heading('Adjust');
     row('Brightness', range('adjust.brightness', -0.6, 0.6, 0.01));
     row('Contrast', range('adjust.contrast', -0.6, 0.6, 0.01));
     row('Saturation', range('adjust.saturation', -1, 1, 0.01));
@@ -237,7 +322,7 @@ FH.panel = (function () {
   }
 
   function fade() {
-    heading('FADE');
+    heading('Fade');
     const { width: W, height: H } = FH.editor.artwork();
     const from = select('from', ['bottom', 'top', 'left', 'right']);
     // A new direction moves the fade to that side, reaching about two thirds of the way across.
@@ -275,10 +360,12 @@ FH.panel = (function () {
     if (!current || !layer || current.id !== layer.id) FH.colour.close();
     current = layer;
     root.innerHTML = '';
+    body = null;
     if (!layer) { root.appendChild(el('p', { className: 'empty', textContent: 'Click something on the artwork to edit it.' })); return; }
     if (layer.locked) { root.appendChild(el('p', { className: 'empty', textContent: 'This layer is locked. Unlock it in the layer list to edit it.' })); return; }
     if (sections[layer.type]) sections[layer.type]();
-    row('Angle', range('angle', 0, 359));
+    body = null;
+    row('Angle', range('angle', 0, 359)).classList.add('turn');
   }
 
   function mount(element) {

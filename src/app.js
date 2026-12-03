@@ -15,6 +15,8 @@
     toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4000);
   }
 
+  FH.icons(document);
+  $('mode').onclick = () => FH.theme.toggle();
   FH.editor.mount({ stage: $('stage'), layers: $('layers') });
   FH.panel.mount($('right'));
 
@@ -36,7 +38,7 @@
   async function leaveEditor() {
     if (!FH.editor.artwork()) return;
     await saver.flush();
-    if (saver.pending() && !confirm("This artwork couldn't be saved. Leave anyway and lose the latest changes?")) return false;
+    if (saver.pending() && !await FH.ui.confirm("This artwork couldn't be saved. Leave anyway and lose the latest changes?", { ok: 'Leave', danger: true })) return false;
     saver.drop();
     FH.editor.close();
     presence.set(null);
@@ -87,7 +89,7 @@
   $('saveTemplate').onclick = async () => {
     const a = FH.editor.artwork();
     try {
-      const name = (prompt('Save as a new template named', await FH.templates.freeName(a.name)) || '').trim();
+      const name = (await FH.ui.prompt('Save as a new template named', await FH.templates.freeName(a.name)) || '').trim();
       if (!name) return;
       const template = FH.templates.fromArtwork(a, await FH.templates.freeName(name.slice(0, 60)));
       await FH.templates.save(template);

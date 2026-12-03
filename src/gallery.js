@@ -26,9 +26,13 @@ FH.gallery = (function () {
 
   function card(a) {
     const img = el('img', { alt: a.name, onclick: () => handlers.onOpen(a) });
-    const act = (label, fn) => el('button', { textContent: label, onclick: async () => {
-      try { await fn(); } catch (e) { alert("Couldn't save: " + FH.store.reason(e)); }
-    } });
+    const act = (label, icon, fn) => {
+      const button = el('button', { textContent: label, onclick: async () => {
+        try { await fn(); } catch (e) { FH.ui.alert("Couldn't save: " + FH.store.reason(e)); }
+      } });
+      button.prepend(FH.icon(icon));
+      return button;
+    };
     const tick = el('input', { type: 'checkbox', className: 'tick', title: 'Select for export', ariaLabel: 'Select ' + a.name, checked: chosen.has(a.id),
       onchange: () => { tick.checked ? chosen.add(a.id) : chosen.delete(a.id); syncSelection(); } });
     const node = el('div', { className: 'card' }, tick,
@@ -36,19 +40,19 @@ FH.gallery = (function () {
       el('div', { className: 'name', textContent: a.name }),
       el('div', { className: 'type', textContent: `${typeName(a.type)} · ${a.width}×${a.height}` }),
       el('div', { className: 'actions' },
-        act('Rename', async () => {
-          const name = (prompt('New name', a.name) || '').trim();
+        act('Rename', 'pencil', async () => {
+          const name = (await FH.ui.prompt('New name', a.name) || '').trim();
           if (!name) return;
           await FH.store.put('artworks', { ...await FH.store.get('artworks', a.id), name: name.slice(0, 60) });
           await refresh();
         }),
-        act('Duplicate', async () => {
+        act('Duplicate', 'copy', async () => {
           const source = await FH.store.get('artworks', a.id);
           await FH.store.put('artworks', { ...source, id: FH.newId(), name: `${source.name} copy`.slice(0, 60), updated: Date.now(), thumbAt: undefined, thumb: null });
           await refresh();
         }),
-        act('Delete', async () => {
-          if (!confirm(`Delete "${a.name}"? This can't be undone.`)) return;
+        act('Delete', 'trash', async () => {
+          if (!await FH.ui.confirm(`Delete "${a.name}"? This can't be undone.`, { ok: 'Delete', danger: true })) return;
           await FH.store.del('artworks', a.id);
           await refresh();
         })));
@@ -79,10 +83,10 @@ FH.gallery = (function () {
       try {
         const added = await FH.backup.load(picked);
         await refresh();
-        alert(`Added ${added.artworks} artwork and ${added.templates} templates from the backup.`);
-      } catch (e) { alert(e.message.startsWith('Could not load') ? e.message : "Couldn't save: " + FH.store.reason(e)); }
+        FH.ui.alert(`Added ${added.artworks} artwork and ${added.templates} templates from the backup.`);
+      } catch (e) { FH.ui.alert(e.message.startsWith('Could not load') ? e.message : "Couldn't save: " + FH.store.reason(e)); }
     };
-    const report = fn => async () => { try { await fn(); } catch (e) { alert(e.message); } };
+    const report = fn => async () => { try { await fn(); } catch (e) { FH.ui.alert(e.message); } };
     exportButton = el('button', { textContent: 'Export selected (.zip)', onclick: report(exportSelected) });
     syncSelection();
     return el('div', { className: 'toolbar' }, exportButton,
@@ -122,7 +126,7 @@ FH.gallery = (function () {
     const card = startCard(t.name, el('div', { className: 'preview' }, img), () => onCreate(FH.templates.instantiate(t)));
     if (!t.builtin) {
       card.append(el('button', { className: 'remove', textContent: 'Delete', onclick: async () => {
-        if (!confirm(`Delete the template "${t.name}"?`)) return;
+        if (!await FH.ui.confirm(`Delete the template "${t.name}"?`, { ok: 'Delete', danger: true })) return;
         await FH.templates.remove(t.id);
         redraw();
       } }));

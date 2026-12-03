@@ -45,7 +45,7 @@ FH.colour = (function () {
     if (ready) return;
     ready = true;
     Coloris.init();
-    Coloris({ el: '.swatch', themeMode: 'dark', alpha: false, format: 'hex', wrap: false, margin: 6 });
+    Coloris({ el: '.swatch', alpha: false, format: 'hex', wrap: false, margin: 6 });
     // While the page is still loading, Coloris builds its panel later; follow it.
     if (document.getElementById('clr-picker')) eyedropper();
     else document.addEventListener('DOMContentLoaded', eyedropper);

@@ -2,21 +2,23 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Figurehead</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Cinzel:wght@700&family=Inter:wght@300;600;800&family=League+Gothic&family=Montserrat:wght@800&family=Oswald:wght@600&family=Playfair+Display:wght@800&family=Poppins:wght@700&family=Russo+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Cinzel:wght@700&family=Inter:wght@300;600;800&family=League+Gothic&family=Montserrat:wght@800&family=Oswald:wght@600&family=Playfair+Display:wght@800&family=Poppins:wght@700&family=Russo+One&display=swap" rel="stylesheet">
 <link href="lib/coloris.min.css" rel="stylesheet">
 <link href="src/styles.css" rel="stylesheet">
+<script src="src/theme.js"></script>
 </head><body>
 <header>
-  <b>Figurehead</b>
-  <nav><button id="tabGallery">My artwork</button><button id="tabBranding">Branding</button><button id="tabNew">+ New</button></nav>
+  <b class="brand">Figurehead</b>
+  <nav><button id="tabGallery">My artwork</button><button id="tabBranding">Branding</button><button id="tabNew" data-icon="plus">New</button></nav>
   <div class="editorbar" id="editorBar" hidden>
     <input type="text" id="artName" maxlength="60" aria-label="Artwork name">
     <span id="status" role="status"></span>
-    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
-    <button id="saveTemplate">Save as template</button>
-    <button id="export" class="primary">Export PNG</button>
+    <button id="undo" class="ghost" title="Undo (Ctrl+Z)" aria-label="Undo" data-icon="undo"></button>
+    <button id="redo" class="ghost" title="Redo (Ctrl+Y)" aria-label="Redo" data-icon="redo"></button>
+    <button id="saveTemplate" data-icon="star">Save as template</button>
+    <button id="export" class="primary" data-icon="download">Export PNG</button>
   </div>
+  <button id="mode" class="ghost" title="Light or dark" aria-label="Light or dark"><span class="dark-only" data-icon="sun"></span><span class="light-only" data-icon="moon"></span></button>
 </header>
 <div id="warning" role="alert" hidden>This artwork is open in another tab. Saving in one overwrites the other, so close one of them.</div>
 <section id="galleryView" class="page"></section>
@@ -24,10 +26,11 @@
 <section id="brandingView" class="page" hidden></section>
 <main id="editorView" hidden>
   <aside id="left">
-    <div class="add"><button id="addText">+ Text</button><button id="addImage">+ Image</button><button id="addFade">+ Fade</button><button id="addShape">+ Shape</button></div>
-    <div class="shapes" id="shapes" hidden><button data-shape="rect">Rectangle</button><button data-shape="ellipse">Ellipse</button><button data-shape="line">Line</button></div>
+    <h4>Add</h4>
+    <div class="add"><button id="addText" data-icon="text">Text</button><button id="addImage" data-icon="image">Image</button><button id="addFade" data-icon="fade">Fade</button><button id="addShape" data-icon="shape">Shape</button></div>
+    <div class="shapes" id="shapes" hidden><button data-shape="rect" data-icon="rect">Rectangle</button><button data-shape="ellipse" data-icon="ellipse">Ellipse</button><button data-shape="line" data-icon="line">Line</button></div>
     <input type="file" id="file" accept="image/*" hidden>
-    <h4>LAYERS</h4>
+    <h4>Layers</h4>
     <div id="layers"></div>
   </aside>
   <section id="stageWrap"><div id="stage"></div><p class="hint">Double-click text to type &middot; drag corners to resize &middot; hold Alt to stop snapping</p></section>
@@ -37,6 +40,7 @@
 <script src="lib/fabric.min.js"></script>
 <script src="lib/coloris.min.js"></script>
 <script src="src/model.js"></script>
+<script src="src/ui.js"></script>
 <script src="src/render.js"></script>
 <script src="src/backup.js"></script>
 <script src="src/snap.js"></script>

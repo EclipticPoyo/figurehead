@@ -93,7 +93,7 @@ FH.editor = (function () {
   function applySelection() {
     for (const o of canvas.getObjects()) {
       const l = find(o.layerId);
-      o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#7c6cff', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true });
+      o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#6e56cf', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true });
       o.set({ snapAngle: 45, snapThreshold: 5 });
       if (l && l.type === 'text') o.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
       // A line changes length by its ends; thickness is a setting.
@@ -378,15 +378,16 @@ FH.editor = (function () {
       const name = document.createElement('span');
       name.textContent = l.type === 'text' ? l.text || 'Text' : l.name;
       row.append(thumb(l), name);
-      const button = (label, title, fn) => {
+      const button = (icon, title, fn, on) => {
         const b = document.createElement('button');
-        b.textContent = label; b.title = title;
+        b.append(FH.icon(icon)); b.title = title; b.setAttribute('aria-label', title);
+        if (on) b.className = 'on';
         b.onclick = e => { e.stopPropagation(); fn(); };
         row.appendChild(b);
       };
-      button(l.hidden ? 'Show' : 'Hide', l.hidden ? 'Show layer' : 'Hide layer', () => update(l.id, { hidden: !l.hidden }));
-      button(l.locked ? 'Unlock' : 'Lock', l.locked ? 'Unlock layer' : 'Lock layer', () => update(l.id, { locked: !l.locked }));
-      button('✕', 'Delete layer', () => remove(l.id));
+      button(l.hidden ? 'eyeOff' : 'eye', l.hidden ? 'Show layer' : 'Hide layer', () => update(l.id, { hidden: !l.hidden }), l.hidden);
+      button(l.locked ? 'lock' : 'unlock', l.locked ? 'Unlock layer' : 'Lock layer', () => update(l.id, { locked: !l.locked }), l.locked);
+      button('trash', 'Delete layer', () => remove(l.id));
       row.onclick = () => select(l.id);
       row.ondragstart = e => { dragged = l.id; e.dataTransfer.setData('text/plain', ''); };
       row.ondragover = e => { if (dragged) e.preventDefault(); };

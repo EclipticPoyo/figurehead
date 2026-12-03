@@ -239,7 +239,7 @@ FH.branding = (function () {
         <div class="bstage ${bg}${kind === 'favicon' ? ' small' : ''}"><canvas width="${o.w}" height="${o.h}"></canvas></div>
         <div class="swatchrow"><span>Colour</span><input type="color" class="sw"><span class="badge hide">auto</span><button class="reset hide">reset to auto</button></div>
         ${kind === 'favicon' ? `<div class="swatchrow"><span>Tile</span><input type="color" class="tile"><span class="badge tbadge hide">auto</span><button class="treset hide">reset to auto</button></div>` : ''}
-        <div class="actions"><button class="export primary" disabled>Export ${o.file}</button></div>
+        <div class="actions"><button class="export" disabled>Export ${o.file}</button></div>
         <div class="msg"></div>`;
       brandGrid.appendChild(el);
       const q = s => el.querySelector(s);
