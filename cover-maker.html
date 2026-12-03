@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Jellyfin Branding Studio</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@300;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Cinzel:wght@700&family=Inter:wght@300;600;800&family=League+Gothic&family=Montserrat:wght@800&family=Oswald:wght@600&family=Playfair+Display:wght@800&family=Poppins:wght@700&family=Russo+One&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark}
 body{margin:0;padding:32px;background:#101014;color:#eee;font-family:Inter,system-ui,sans-serif}
@@ -37,6 +37,7 @@ section[hidden]{display:none}
 .logodrop{border:1px dashed #3a3a46;border-radius:8px;padding:18px;text-align:center;color:#bbb;font-size:14px;cursor:pointer}
 .logodrop.over{outline:2px dashed #5b7cff;outline-offset:-6px}
 input[type=text]{font:600 13px Inter,sans-serif;color:#eee;background:#0f0f14;border:1px solid #3a3a46;border-radius:8px;padding:8px 10px;min-width:180px}
+select{font:600 13px Inter,sans-serif;color:#eee;background:#0f0f14;border:1px solid #3a3a46;border-radius:8px;padding:7px 10px}
 input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;border-radius:6px;background:none;cursor:pointer}
 .bstage{border-radius:8px;display:grid;place-items:center;padding:12px;min-height:150px}
 .bstage.dark{background:repeating-conic-gradient(#101216 0 25%,#181a20 0 50%) 0 0/20px 20px}
@@ -63,6 +64,7 @@ input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;bord
   <strong>Cover text (all four covers)</strong>
   <label>Size <input type="range" id="textSize" min="0.5" max="1.6" step="0.01" value="1"></label>
   <label>Brightness <input type="range" id="textBright" min="0.3" max="1" step="0.01" value="1"></label>
+  <label>Font <select id="coverFont"></select></label>
   <button id="textReset">Reset text</button>
 </div>
 <div class="grid" id="grid"></div>
@@ -75,6 +77,7 @@ input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;bord
     <div class="row">
       <label>Server name <input type="text" id="brandName" value="Helm" maxlength="40"></label>
       <label>Logo colour <input type="color" id="brandColour" value="#ffffff"></label>
+      <label>Font <select id="brandFont"></select></label>
     </div>
     <div class="msg" id="logoMsg"></div>
     <input type="file" accept="image/*" id="logoFile" hidden>
@@ -86,6 +89,17 @@ input[type=color]{width:34px;height:28px;padding:0;border:1px solid #3a3a46;bord
 const W = 1920, H = 1080;
 const TITLES = ['Movies', 'Series', 'Anime', 'Music'];
 const TEXT = { size: 1, bright: 1 }; // shared cover text style (1 = Style A default)
+// Title/banner fonts to choose from (all loaded from Google Fonts). Anton is the default.
+const FONT_LIST = [
+  { name: 'Anton', w: 400 }, { name: 'Bebas Neue', w: 400 }, { name: 'Oswald', w: 600 }, { name: 'League Gothic', w: 400 },
+  { name: 'Archivo Black', w: 400 }, { name: 'Montserrat', w: 800 }, { name: 'Poppins', w: 700 },
+  { name: 'Playfair Display', w: 800 }, { name: 'Cinzel', w: 700 }, { name: 'Russo One', w: 400 },
+];
+const FONT = { cover: 'Anton', banner: 'Anton' }; // selected font names
+function fontCss(name, size) {
+  const f = FONT_LIST.find(x => x.name === name) || FONT_LIST[0];
+  return `${f.w} ${size}px "${f.name}", Impact, sans-serif`;
+}
 
 function spaced(ctx, text, x, y, spacing) {
   for (const ch of text) { ctx.fillText(ch, x, y); x += ctx.measureText(ch).width + spacing; }
@@ -114,7 +128,7 @@ function drawCover(ctx, w, h, s, title) {
   ctx.fillStyle = `rgb(${v},${v},${v})`;
   ctx.textBaseline = 'alphabetic';
   const base = h - 70 * k;
-  ctx.font = `${190 * t}px Anton, Impact, sans-serif`;
+  ctx.font = fontCss(FONT.cover, 190 * t);
   const label = title.toUpperCase();
   const asc = ctx.measureText(label).actualBoundingBoxAscent;
   spaced(ctx, label, 70 * k, base, 4 * t);
@@ -128,7 +142,9 @@ function drawCover(ctx, w, h, s, title) {
 }
 
 async function fontsReady() {
-  try { await Promise.all([document.fonts.load('190px Anton'), document.fonts.load('600 32px Inter')]); } catch (e) {}
+  try {
+    await Promise.all([document.fonts.load(fontCss(FONT.cover, 190)), document.fonts.load(fontCss(FONT.banner, 220)), document.fonts.load('600 32px Inter')]);
+  } catch (e) {}
 }
 
 // <colour-helpers>
@@ -217,7 +233,7 @@ function drawBranding(ctx, w, h, kind, b, res) {
   let sp = 10 * k;
   let fs = 220 * k, tw = 0;
   const measure = () => {
-    ctx.font = `${fs}px Anton, Impact, sans-serif`;
+    ctx.font = fontCss(FONT.banner, fs);
     tw = [...label].reduce((n, ch) => n + ctx.measureText(ch).width, 0) + sp * Math.max(0, [...label].length - 1);
   };
   if (label) {
@@ -236,7 +252,6 @@ function drawBranding(ctx, w, h, kind, b, res) {
 
 async function renderBrandBlob(kind, b) {
   await fontsReady();
-  try { await document.fonts.load('220px Anton'); } catch (e) {}
   const { w, h } = BRAND_OUT[kind], c = document.createElement('canvas'); c.width = w; c.height = h;
   drawBranding(c.getContext('2d'), w, h, kind, b, resolveColours(b)[kind]);
   return new Promise(res => c.toBlob(res, 'image/png'));
@@ -404,7 +419,19 @@ function applyText() {
   panels.forEach(p => p.redraw());
 }
 textSize.oninput = textBright.oninput = applyText;
-document.getElementById('textReset').onclick = () => { textSize.value = 1; textBright.value = 1; applyText(); };
+const coverFont = document.getElementById('coverFont'), brandFont = document.getElementById('brandFont');
+// Fill a font <select>; picking one loads the font, then redraws.
+function fillFontSelect(sel, key, after) {
+  FONT_LIST.forEach(f => sel.add(new Option(f.name, f.name)));
+  sel.value = FONT[key];
+  sel.onchange = async () => { FONT[key] = sel.value; await fontsReady(); after(); };
+}
+fillFontSelect(coverFont, 'cover', () => panels.forEach(p => p.redraw()));
+fillFontSelect(brandFont, 'banner', () => redrawBranding());
+document.getElementById('textReset').onclick = async () => {
+  textSize.value = 1; textBright.value = 1; FONT.cover = coverFont.value = 'Anton';
+  await fontsReady(); applyText();
+};
 
 // ---- Server branding section ----
 const brand = { img: null, name: 'Helm', colour: '#ffffff', over: { icon: null, favicon: null, bannerLight: null, bannerDark: null, tile: null } };

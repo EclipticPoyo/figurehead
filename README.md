@@ -10,14 +10,14 @@ Make matching Jellyfin images from your own artwork, in your browser:
 ## Library covers
 
 1. Drop an image on each library, drag to position it, and set zoom and fade.
-2. Adjust the title **Size** and **Brightness** at the top (applies to all four covers).
+2. Pick a title **Font** and adjust **Size** and **Brightness** at the top (applies to all four covers).
 3. Export one cover, or **Export all (.zip)**.
 4. In Jellyfin: library → **Edit images** → upload the PNG.
 
 ## Server branding
 
 1. Drop in your logo and type your server name.
-2. Pick a colour. Each output gets a readable version automatically (marked **auto**); click a swatch to override it.
+2. Pick a colour and a banner font. Each output gets a readable version automatically (marked **auto**); click a swatch to override it.
 3. Export each image, or **Export all (.zip)** at the top.
 
 | Output | Size | Use |
