@@ -102,6 +102,8 @@ Download the repo and open `editor.html` in a browser. There is no build or inst
 
 I used Claude Code to help build this tool.
 
+Figurehead does not connect to your Jellyfin server. I don't know how to code that securely, or how to verify that Claude Code had done it securely, so I have left it out.
+
 ## Licence
 
 [MIT](LICENSE). Includes [Fabric.js](https://fabricjs.com/) (MIT, [licence](lib/LICENSE-fabric.txt)) and [Coloris](https://github.com/mdbassit/coloris) (MIT, [licence](lib/LICENSE-coloris.txt)). The fonts are loaded from Google Fonts under their own open licences. The artwork in the example covers and screenshots belongs to its respective owners and is not covered by the MIT licence.
