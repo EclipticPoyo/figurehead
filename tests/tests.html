@@ -609,6 +609,13 @@ test('builtins_are_the_picked_set', async () => {
   const names = type => FH.templates.builtin.filter(t => t.type === type).map(t => t.name);
   assertEqual(names('cover'), ['Style A', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
   assert(FH.templates.builtin.find(t => t.name === 'Porthole').scene.layers.some(l => l.crop === 'ellipse'), 'porthole is not round');
+  assertEqual(names('poster'), ['Classic one-sheet', 'Quiet minimal', 'Gilded epic', 'Slant split']);
+  assertEqual(names('banner'), ['Left title', 'Quiet minimal', 'Neon']);
+  FH.templates.builtin.filter(t => t.type !== 'cover').forEach(t => {
+    const words = t.scene.layers.filter(l => l.type === 'text').map(l => l.text).join(' ');
+    assert(/film title/i.test(words), t.name + ' has no film title');
+    assert(!/browse|long tide|marlow|harland/i.test(words), t.name + ' has the wrong wording');
+  });
   FH.templates.builtin.flatMap(t => t.scene.layers).filter(l => l.type === 'text')
     .forEach(l => assert(l.size >= 12 && l.size <= 600 && l.spacing >= -10 && l.spacing <= 60, l.text + ' outside the sliders'));
 });
@@ -853,8 +860,8 @@ test('new_screen_shows_one_type_at_a_time', async () => {
   assertEqual(typeButton('cover').getAttribute('aria-pressed'), 'true');
   assertEqual(startNames(), ['Blank', 'Style A', 'Accent bar', 'Centred', 'Side fade', 'Colour fade', 'Giant type', 'Porthole', 'Spine', 'Quiet centre', 'Small corner', 'Clean split']);
   typeButton('poster').click();
-  await until(() => startNames()[1] === 'Classic', 'poster templates');
-  assertEqual(startNames(), ['Blank', 'Classic', 'Framed', 'Headline']);
+  await until(() => startNames()[1] === 'Classic one-sheet', 'poster templates');
+  assertEqual(startNames(), ['Blank', 'Classic one-sheet', 'Quiet minimal', 'Gilded epic', 'Slant split']);
   assertEqual([typeButton('poster').getAttribute('aria-pressed'), typeButton('cover').getAttribute('aria-pressed')], ['true', 'false']);
   newHost.querySelector('.starts .pick').click();
   assertEqual([created.type, created.scene.layers], ['poster', []]);

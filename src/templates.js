@@ -23,6 +23,16 @@ FH.templates = (function () {
   const title = (baseline, o) => line(baseline, { name: 'Title', text: 'MOVIES', font: 'Anton', size: 190, spacing: 4, align: 'left', x: 70, ...o });
   const browse = (baseline, o) => line(baseline, { name: 'Browse', text: 'BROWSE', font: 'Inter', size: 32, spacing: 9, align: 'left', x: 74, fill: { c1: '#f2f2f2' }, shadow: soft, ...o });
 
+  // Film wording for posters and banners, centred unless told otherwise.
+  const words = (baseline, name, str, o) => line(baseline, { name, text: str, x: 500, spacing: 4, ...o });
+  const filmTitle = (baseline, o) => words(baseline, 'Title', 'FILM TITLE', o);
+  const tagline = (baseline, o) => words(baseline, 'Tagline', 'YOUR TAGLINE HERE', { font: 'Inter', ...o });
+  const credits = (baseline, o, [c1, c2] = ['#d6d6d6', '#b4b4b4']) => [
+    words(baseline, 'Director', 'A FILM BY DIRECTOR NAME', { font: 'Oswald', size: 24, spacing: 5, fill: { c1 }, ...o }),
+    words(baseline + 36, 'Cast', 'STARRING ACTOR ONE  ·  ACTOR TWO  ·  ACTOR THREE', { font: 'Oswald', size: 20, spacing: 3, fill: { c1: c2 }, ...o }),
+  ];
+  const gold = '#d9b46a';
+
   const builtin = [
     // Style A, as drawn by the demo: title baseline 70 from the bottom, 70 from the left, "BROWSE" above it.
     make('cover', 'style-a', 'Style A', [
@@ -91,33 +101,53 @@ FH.templates = (function () {
       title(570, { text: 'Movies', x: 100, font: 'Inter', size: 100, spacing: 0 }),
       box(104, 610, 70, 7, '#e0a36b'),
     ], '#16181d'),
-    make('poster', 'classic', 'Classic', [
+    make('poster', 'one-sheet', 'Classic one-sheet', [
       full(1000, 1500),
-      bottomFade(1000, 1500, 0.5, 0.92),
-      text({ name: 'Title', text: 'MOVIES', font: 'Anton', size: 200, spacing: 4, x: 500, y: 1330 }),
+      fade({ x: 500, y: 1100, w: 1000, h: 800, opacity: 0.85 }),
+      tagline(140, { size: 30, spacing: 10 }),
+      filmTitle(1280, { font: 'Bebas Neue', size: 190 }),
+      ...credits(1370),
     ]),
-    make('poster', 'framed', 'Framed', [
-      image({ x: 500, y: 640, w: 880, h: 1160 }),
-      text({ name: 'Title', text: 'COLLECTION', font: 'Cinzel', size: 100, spacing: 8, x: 500, y: 1360, fill: { c1: '#f3e2b3' } }),
-    ], '#15120d'),
-    make('poster', 'headline', 'Headline', [
+    make('poster', 'quiet', 'Quiet minimal', [
       full(1000, 1500),
-      fade({ x: 500, y: 750, w: 1000, h: 1500, opacity: 0.55 }),
-      text({ name: 'Title', text: 'ANIME', font: 'League Gothic', size: 380, x: 500, y: 750, fill: { c1: '#ffe29a', c2: '#ff5f6d' }, shadow: { on: true, blur: 20, dx: 0, dy: 10, color: '#000000' } }),
+      box(0, 0, 1000, 1500, '#000000', { opacity: 0.2 }),
+      filmTitle(170, { font: 'Inter', size: 56, spacing: 22 }),
+      words(1430, 'Release', 'COMING SOON', { font: 'Inter', size: 26, spacing: 12 }),
     ]),
+    make('poster', 'gilded', 'Gilded epic', [
+      full(1000, 1500),
+      box(0, 0, 1000, 1500, '#0b0805', { opacity: 0.45 }),
+      box(40, 40, 920, 4, gold),
+      box(40, 1456, 920, 4, gold),
+      box(40, 44, 4, 1412, gold),
+      box(956, 44, 4, 1412, gold),
+      filmTitle(1260, { font: 'Cinzel', size: 124, spacing: 6, fill: { c1: '#e9cd8a' } }),
+      box(380, 1305, 240, 3, gold),
+      ...credits(1370, {}, ['#e9cd8a', '#bfa874']),
+    ]),
+    make('poster', 'slant', 'Slant split', [
+      picture(0, 0, 1000, 1150),
+      box(586 - 600, 1401 - 400, 1200, 800, '#111111', { angle: -12.4 }),
+      box(500 - 550, 1047 - 17, 1100, 34, '#ffcf33', { angle: -12.4 }),
+      filmTitle(1335, { align: 'left', x: 60, size: 190, spacing: 2, fill: { c1: '#ffcf33' } }),
+      ...credits(1405, { align: 'left', x: 60 }),
+    ], '#111111'),
     make('banner', 'left', 'Left title', [
       full(1000, 185),
-      fade({ x: 500, y: 92.5, w: 1000, h: 185, opacity: 0.8 }),
-      text({ name: 'Title', text: 'MOVIES', font: 'Anton', size: 100, spacing: 3, align: 'left', x: 32, y: 120 }),
+      sideFade(1000, 185, 750, 0.88),
+      filmTitle(105, { align: 'left', x: 34, font: 'Bebas Neue', size: 86, spacing: 3 }),
+      tagline(142, { align: 'left', x: 36, size: 15, spacing: 5 }),
     ]),
-    make('banner', 'centred', 'Centred', [
+    make('banner', 'quiet', 'Quiet minimal', [
       full(1000, 185),
-      text({ name: 'Title', text: 'SERIES', font: 'Bebas Neue', size: 150, spacing: 10, x: 500, y: 100, outline: { width: 4, color: '#111111' } }),
+      box(0, 0, 1000, 185, '#000000', { opacity: 0.35 }),
+      filmTitle(108, { font: 'Inter', size: 42, spacing: 18 }),
     ]),
-    make('banner', 'split', 'Split', [
-      image({ x: 710, y: 92.5, w: 580, h: 185 }),
-      text({ name: 'Title', text: 'MUSIC', font: 'Montserrat', size: 72, spacing: 4, align: 'left', x: 34, y: 94, fill: { c1: '#ffffff', c2: '#4fc3ff' } }),
-    ], '#101522'),
+    make('banner', 'neon', 'Neon', [
+      full(1000, 185),
+      box(0, 0, 1000, 185, '#090320', { opacity: 0.62 }),
+      filmTitle(134, { font: 'Bebas Neue', size: 120, spacing: 10, glow: { blur: 28, color: '#ff2fd0' } }),
+    ]),
   ];
 
   async function list(type) {
