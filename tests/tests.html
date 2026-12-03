@@ -2329,7 +2329,7 @@ test('jf_requests_are_private', async () => {
   assertEqual(c.signedIn(), true);
   assertEqual(await c.libraries(), [{ id: 'abc', name: 'Movies' }]);
   await c.upload('abc', new Blob(['png-bytes'], { type: 'image/png' }));
-  assert(calls.every(x => x.cache === 'no-store' && x.credentials === 'omit' && x.referrerPolicy === 'no-referrer'), 'a request could be cached or leak');
+  assert(calls.every(x => x.cache === 'no-store' && x.credentials === 'omit' && x.referrerPolicy === 'no-referrer' && x.redirect === 'error'), 'a request could be cached or leak');
   assert(calls.every(x => x.url.startsWith(JF + '/') && !x.url.includes('T0K')), 'token in an address');
   const last = calls.at(-1);
   assertEqual([last.method, last.url], ['POST', JF + '/Items/abc/Images/Primary']);
@@ -2372,6 +2372,13 @@ test('jf_errors', async () => {
   assertEqual(await failure(broken.client.libraries()), 'The server answered with an error (500).');
   const web = FH.jellyfin.client(JF, async () => new Response('<html>', { status: 200 }));
   assertEqual(await failure(web.start()), "That address didn't answer like a Jellyfin server.");
+});
+
+test('jf_code_must_look_like_a_code', async () => {
+  for (const bad of ['Visit evil.example to approve', '<b>1</b>', '1'.repeat(40)]) {
+    const c = FH.jellyfin.client(JF, async () => new Response(JSON.stringify({ Code: bad, Secret: 's' })));
+    assertEqual(await failure(c.start()), "That address didn't answer like a Jellyfin server.");
+  }
 });
 
 // ---- the send dialog ----
@@ -2598,7 +2605,7 @@ test('send_secret_not_shown', async () => {
 // Answers after 200ms unless the request is given up first.
 const slow = (url, { signal } = {}) => new Promise((res, rej) => {
   signal?.addEventListener('abort', () => rej(signal.reason));
-  setTimeout(() => res(new Response(JSON.stringify({ AccessToken: 'T0K', Code: '1', Secret: 's' }))), 200);
+  setTimeout(() => res(new Response(JSON.stringify({ AccessToken: 'T0K', Code: '123456', Secret: 's' }))), 200);
 });
 
 test('jf_gives_up_on_a_silent_server', async () => {

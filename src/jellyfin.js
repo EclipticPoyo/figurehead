@@ -35,6 +35,7 @@ FH.jellyfin = (function () {
           ...options,
           headers: { ...headers, Authorization: authorization() },
           cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+          redirect: 'error', // never re-send a body to wherever a server points
           signal: AbortSignal.timeout(limit),
         });
       } catch (e) { throw Object.assign(new Error(UNREACHABLE), { noAnswer: true }); }
@@ -52,7 +53,8 @@ FH.jellyfin = (function () {
 
     async function start() {
       const data = await read(await call('/QuickConnect/Initiate', { method: 'POST' }, 'Quick Connect is turned off on this server.'));
-      if (!data || !data.Code || !data.Secret) throw new Error(STRANGE);
+      // Shown in large type, so a server must not be able to put a message there.
+      if (!data || !/^[A-Za-z0-9]{4,10}$/.test(data.Code) || !data.Secret) throw new Error(STRANGE);
       return { code: String(data.Code), secret: String(data.Secret) };
     }
     async function approved(secret) {
