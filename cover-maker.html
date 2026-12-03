@@ -130,8 +130,12 @@ function drawCover(ctx, w, h, s, title) {
   const base = h - 70 * k;
   ctx.font = fontCss(FONT.cover, 190 * t);
   const label = title.toUpperCase();
+  // A title wider than the cover (between the 70px margins) shrinks to fit.
+  const wide = ctx.measureText(label).width + 4 * t * label.length;
+  const fit = Math.min(1, (w - 140 * k) / wide);
+  if (fit < 1) ctx.font = fontCss(FONT.cover, 190 * t * fit);
   const asc = ctx.measureText(label).actualBoundingBoxAscent;
-  spaced(ctx, label, 70 * k, base, 4 * t);
+  spaced(ctx, label, 70 * k, base, 4 * t * fit);
   // BROWSE: semibold, near-full opacity and a soft shadow so it stays readable on busy or light images.
   ctx.globalAlpha = 0.95;
   ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 10 * t; ctx.shadowOffsetY = 2 * t;
@@ -306,6 +310,20 @@ function saveBlob(b, name) {
   a.href = URL.createObjectURL(b); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// File name for each title, in order; null if the title leaves nothing usable. Repeats are numbered.
+function exportNames(titles) {
+  const used = new Set();
+  return titles.map(title => {
+    const stem = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().replace(/[. ]+$/, '')
+      .replace(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?=\.|$)/i, '$1_'); // Windows device names
+    if (!stem) return null;
+    let name = stem;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${stem} (${n})`;
+    used.add(name.toLowerCase());
+    return name + '.png';
+  });
 }
 
 function exportPng(state, title) {
