@@ -43,8 +43,6 @@ Ctrl+scroll zooms, Space+drag pans, Ctrl + and − zoom, Ctrl 0 fits and Ctrl 1 
 
 ## Sets
 
-![Four covers made as one set](examples/screenshots/covers.png)
-
 A set is several covers sharing one design.
 
 1. **+ New** → **Make a set**. Name it, list the titles one per line, and pick a type and template.
