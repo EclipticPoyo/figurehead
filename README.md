@@ -3,7 +3,7 @@
 Make matching Jellyfin images from your own artwork, in your browser:
 
 - **Library covers:** four 1920×1080 covers (Movies, Series, Anime, Music).
-- **Server branding:** icon, favicon, light/dark banners and a 1920×1080 splash screen from one logo and a server name.
+- **Server branding:** icon, favicon, light/dark banners and a 3840×2160 (4K) splash screen from one logo and a server name.
 
 **[Open the app](https://eclipticpoyo.github.io/jellyfin-branding-studio/)**
 
@@ -26,7 +26,7 @@ Make matching Jellyfin images from your own artwork, in your browser:
 | `favicon.png` | 256×256 | Browser tab |
 | `banner-light.png` | 1302×378 | Splash banner, dark mode |
 | `banner-dark.png` | 1302×378 | Splash banner, light mode |
-| `splash.png` | 1920×1080 | Splash screen: centred logo and server name |
+| `splash.png` | 3840×2160 | Splash screen: logo and server name |
 
 Upload them under Dashboard → General → Branding.
 
