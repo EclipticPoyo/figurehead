@@ -116,6 +116,111 @@ function readableOn(hex, bg, target) {
 function pickTile(hex) { return contrast(hex, TILE_DARK) < 3 ? LIGHT_PAGE : TILE_DARK; }
 // </colour-helpers>
 
+// ---- Branding renderer: one path for previews and export ----
+const BRAND_OUT = {
+  icon: { w: 536, h: 536, file: 'icon-transparent.png', label: 'Icon Transparent' },
+  favicon: { w: 256, h: 256, file: 'favicon.png', label: 'Favicon' },
+  bannerLight: { w: 1302, h: 378, file: 'banner-light.png', label: 'Banner Light' },
+  bannerDark: { w: 1302, h: 378, file: 'banner-dark.png', label: 'Banner Dark' },
+};
+function logoDims(img) { return [img.naturalWidth || 1024, img.naturalHeight || 1024]; } // SVG may report 0
+
+// Recolour by alpha: fit the logo inside a square (no crop), then fill through its transparency.
+function tintLogo(img, hex, size) {
+  const c = document.createElement('canvas'); c.width = c.height = Math.max(1, Math.round(size));
+  const x = c.getContext('2d'), [iw, ih] = logoDims(img), sc = Math.min(c.width / iw, c.height / ih);
+  const dw = iw * sc, dh = ih * sc;
+  x.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = hex; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+// Per-output colour: {hex, auto} (auto = the tool changed it); favicon also carries its tile.
+function resolveColours(b) {
+  const o = b.over, c = b.colour;
+  const tile = o.tile || pickTile(c);
+  const pick = (k, r) => o[k] ? { hex: o[k], auto: false } : { hex: r.hex, auto: r.adjusted };
+  return {
+    icon: o.icon ? { hex: o.icon, auto: false } : { hex: c, auto: false },
+    favicon: { ...pick('favicon', readableOn(c, tile, 3)), tile, tileAuto: !o.tile && tile !== TILE_DARK },
+    bannerLight: pick('bannerLight', readableOn(c, DARK_PAGE, 4.5)),
+    bannerDark: pick('bannerDark', readableOn(c, LIGHT_PAGE, 4.5)),
+  };
+}
+
+function drawBranding(ctx, w, h, kind, b, res) {
+  const k = w / BRAND_OUT[kind].w;
+  ctx.clearRect(0, 0, w, h);
+  if (!b.img) return;
+  if (kind === 'icon') { ctx.drawImage(tintLogo(b.img, res.hex, w), 0, 0, w, h); return; }
+  if (kind === 'favicon') {
+    const r = 0.22 * w;
+    ctx.fillStyle = res.tile; ctx.beginPath(); ctx.roundRect(0, 0, w, h, r); ctx.fill();
+    const s = w * 0.8; ctx.drawImage(tintLogo(b.img, res.hex, s), (w - s) / 2, (h - s) / 2, s, s);
+    return;
+  }
+  const label = b.name.trim().toUpperCase(), logo = 300 * k, gap = 40 * k;
+  let sp = 10 * k;
+  let fs = 220 * k, tw = 0;
+  const measure = () => {
+    ctx.font = `${fs}px Anton, Impact, sans-serif`;
+    tw = [...label].reduce((n, ch) => n + ctx.measureText(ch).width, 0) + sp * Math.max(0, [...label].length - 1);
+  };
+  if (label) {
+    measure();
+    const avail = w - 120 * k - logo - gap;
+    if (tw > avail) { const f = avail / tw; fs *= f; sp *= f; measure(); } // spacing shrinks with the font
+  }
+  const group = label ? logo + gap + tw : logo, x0 = (w - group) / 2;
+  ctx.drawImage(tintLogo(b.img, res.hex, logo), x0, (h - logo) / 2, logo, logo);
+  if (label) {
+    ctx.fillStyle = res.hex; ctx.textBaseline = 'alphabetic';
+    const asc = ctx.measureText(label).actualBoundingBoxAscent;
+    spaced(ctx, label, x0 + logo + gap, h / 2 + asc / 2, sp);
+  }
+}
+
+async function renderBrandBlob(kind, b) {
+  await fontsReady();
+  try { await document.fonts.load('220px Anton'); } catch (e) {}
+  const { w, h } = BRAND_OUT[kind], c = document.createElement('canvas'); c.width = w; c.height = h;
+  drawBranding(c.getContext('2d'), w, h, kind, b, resolveColours(b)[kind]);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+
+// ---- Logo input ----
+// Samples the image at <=256px: `opaque` = (almost) no transparency, `multicolour` = visibly more than one colour.
+function inspectLogo(img) {
+  const [iw, ih] = logoDims(img), sc = Math.min(1, 256 / Math.max(iw, ih));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw * sc)); c.height = Math.max(1, Math.round(ih * sc));
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let clear = 0, solid = 0, lo = [255, 255, 255], hi = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 250) clear++;
+    if (d[i + 3] > 200) { solid++; for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], d[i + j]); hi[j] = Math.max(hi[j], d[i + j]); } }
+  }
+  const multicolour = solid > 0 && Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) > 40;
+  return { opaque: clear < d.length / 4 * 0.01, multicolour, size: Math.min(iw, ih) };
+}
+
+function loadLogoFile(f) {
+  return new Promise((resolve, reject) => {
+    if (!f || !f.type.startsWith('image/')) return reject(new Error('That file is not an image.'));
+    const img = new Image();
+    img.onload = () => {
+      const info = inspectLogo(img), [iw, ih] = logoDims(img), warnings = [];
+      if (info.opaque) return reject(new Error("This image has no transparency, so it can't be recoloured. Use a transparent, single-colour PNG or SVG."));
+      if (info.size < 536) warnings.push(`Logo is ${iw}×${ih}; the 536×536 icon will look soft. Use at least 1024×1024.`);
+      if (iw !== ih) warnings.push("Logo isn't square; it is fitted inside the square without cropping.");
+      if (info.multicolour) warnings.push('Logo has more than one colour; it will be flattened to one colour.');
+      resolve({ img, warnings });
+    };
+    img.onerror = () => reject(new Error('Could not read that image.'));
+    img.src = URL.createObjectURL(f);
+  });
+}
+
 function renderBlob(state, title) {
   return fontsReady().then(() => new Promise(res => {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
