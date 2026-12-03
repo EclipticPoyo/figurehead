@@ -30,7 +30,8 @@ FH.send = (function () {
 
     const server = el('input', { type: 'text', className: 'server', value: FH.jellyfin.saved(), placeholder: 'https://media.example.com', spellcheck: false, ariaLabel: 'Server address' });
     const connect = el('button', { type: 'submit', className: 'primary connect', textContent: 'Connect' });
-    const form = el('form', {}, el('label', {}, 'Server address (must start with https://)', server), connect);
+    const form = el('form', {}, el('label', {}, 'Server address', server), connect,
+      el('span', { className: 'https', textContent: 'Your server address must start with https://' }));
     const body = el('div', { className: 'body' });
     const status = el('p', { className: 'status', role: 'status' });
     const shut = el('button', { type: 'button', className: 'close', textContent: 'Close', onclick: () => close() });

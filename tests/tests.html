@@ -2645,7 +2645,7 @@ test('send_code_screen_names_the_server', async () => {
 
 test('send_says_https_is_needed', async () => {
   const d = openSend(fakeClient());
-  assert(d.q('label').textContent.includes('must start with https://'), 'not said by the box');
+  assertEqual(d.q('form .https')?.textContent, 'Your server address must start with https://');
   d.q('.close').click();
 });
 
