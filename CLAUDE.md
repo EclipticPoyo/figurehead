@@ -1,6 +1,6 @@
 # Figurehead
 
-A tool to design artwork for your media server.
+A tool to design artwork for your Jellyfin server.
 
 ## Status
 
