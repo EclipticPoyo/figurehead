@@ -63,7 +63,16 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:252px minmax(0,1fr) 
 #right{padding:0}
 #stageWrap{display:flex;flex-direction:column;min-width:0;min-height:0;padding:6px 6px 0;border-radius:var(--rc);background:radial-gradient(var(--dot) 1px,transparent 1.5px) 0 0/18px 18px}
 #stage{flex:1;min-height:0;position:relative;overflow:hidden}
-.artboard{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 24px 70px rgba(0,0,0,.45),0 0 0 1px var(--line);animation:fadein .3s ease-out}
+.artboard{position:absolute;box-shadow:0 24px 70px rgba(0,0,0,.45),0 0 0 1px var(--line);animation:fadein .3s ease-out}
+.surface{position:absolute!important;inset:0;animation:fadein .3s ease-out}
+#stage.hand,#stage.hand canvas{cursor:grab!important}
+#stage.grabbing,#stage.grabbing canvas{cursor:grabbing!important}
+.zoombar{position:absolute;right:6px;bottom:6px;display:flex;gap:2px;padding:3px;background:var(--side);border:1px solid var(--line);border-radius:20px}
+.zoombar button{min-width:30px;padding:2px 8px;font-size:12px;border:0;background:none;border-radius:14px}
+.zoombar button:nth-child(2){min-width:52px}
+#stageWrap{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hint .touch{display:none}
+@media(pointer:coarse){.zoombar button{min-width:44px;min-height:40px;font-size:14px}.hint .touch{display:inline}.hint .mouse{display:none}}
 .hint{margin:6px auto 0;padding:4px 12px;color:var(--muted);font-size:12px;background:var(--side);border:1px solid var(--line);border-radius:20px}
 .add{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .add button{flex-direction:column;gap:5px;padding:10px 0;font-size:11px;color:var(--muted)}

@@ -166,7 +166,7 @@ let host;
 async function openEditor(type = 'cover', layers = [], size, getAsset = noAsset) {
   if (!host) {
     host = document.createElement('div');
-    host.innerHTML = '<div id="tStage" style="position:relative;width:800px;height:500px"></div><div id="tLayers"></div><div id="tSettings"></div>';
+    host.innerHTML = '<style>#tStage{overflow:hidden}#tStage .artboard,#tStage .surface,#tStage .zoombar{position:absolute}#tStage .surface{left:0;top:0}#tStage .zoombar{right:0;bottom:0}</style><div id="tStage" style="position:relative;width:800px;height:500px"></div><div id="tLayers"></div><div id="tSettings"></div>';
     document.body.appendChild(host);
     FH.editor.mount({ stage: host.querySelector('#tStage'), layers: host.querySelector('#tLayers') });
     FH.panel.mount(host.querySelector('#tSettings'));
@@ -276,10 +276,9 @@ test('reorder_and_duplicate', async () => {
 test('fit_any_shape', async () => {
   for (const type of ['banner', 'poster', 'cover']) {
     await openEditor(type);
-    const c = E().canvas(), t = FH.TYPES[type];
-    assert(c.getWidth() <= 800 && c.getHeight() <= 500, `${type} does not fit: ${c.getWidth()}×${c.getHeight()}`);
-    assert(Math.abs(c.getWidth() / c.getHeight() - t.w / t.h) < 0.05, `${type} changed shape`);
-    assert(c.getWidth() > 700 || c.getHeight() > 400, `${type} is not filling the stage`);
+    const t = FH.TYPES[type], k = E().canvas().getZoom(), w = t.w * k, h = t.h * k;
+    assert(w <= 800 && h <= 500, `${type} does not fit: ${w}×${h}`);
+    assert(w > 700 || h > 400, `${type} is not filling the stage`);
   }
 });
 
@@ -815,11 +814,11 @@ test('outputs_match_demo', async () => {
 
 // ---- typing starts on double-click only ----
 async function clickOn(obj, times = 1) {
-  const c = E().canvas(), r = c.upperCanvasEl.getBoundingClientRect(), p = obj.getCenterPoint(), k = c.getZoom();
-  const at = { bubbles: true, cancelable: true, button: 0, clientX: r.left + p.x * k, clientY: r.top + p.y * k };
+  const c = E().canvas(), p = obj.getCenterPoint();
+  const at = { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId: 1, ...screenAt(p.x, p.y) };
   for (let i = 1; i <= times; i++) {
-    c.upperCanvasEl.dispatchEvent(new MouseEvent('mousedown', { ...at, detail: i }));
-    document.dispatchEvent(new MouseEvent('mouseup', { ...at, detail: i }));
+    c.upperCanvasEl.dispatchEvent(new PointerEvent('pointerdown', { ...at, detail: i }));
+    document.dispatchEvent(new PointerEvent('pointerup', { ...at, detail: i }));
     c.upperCanvasEl.dispatchEvent(new MouseEvent('click', { ...at, detail: i }));
   }
   if (times === 2) c.upperCanvasEl.dispatchEvent(new MouseEvent('dblclick', { ...at, detail: 2 }));
@@ -1429,15 +1428,15 @@ test('groups_collapse_and_stay_collapsed', async () => {
 
 // ---- selecting several ----
 // Real mouse events at artwork coordinates, which may lie outside the artwork.
-const screenAt = (x, y) => { const c = E().canvas(), r = c.upperCanvasEl.getBoundingClientRect(), k = c.getZoom(); return { clientX: r.left + x * k, clientY: r.top + y * k }; };
+function screenAt(x, y) { const c = E().canvas(), r = c.upperCanvasEl.getBoundingClientRect(), v = c.viewportTransform; return { clientX: r.left + v[4] + x * v[0], clientY: r.top + v[5] + y * v[3] }; }
 async function drag(from, to, opts = {}) {
   const c = E().canvas(), r = c.upperCanvasEl.getBoundingClientRect(), a = screenAt(...from), b = screenAt(...to);
   const inside = a.clientX >= r.left && a.clientX <= r.right && a.clientY >= r.top && a.clientY <= r.bottom;
   const target = inside ? c.upperCanvasEl : host.querySelector('#tStage');
-  const ev = (type, at) => new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1, ...at, ...opts });
-  target.dispatchEvent(ev('mousedown', a));
-  for (const t of [0.5, 1]) document.dispatchEvent(ev('mousemove', { clientX: a.clientX + (b.clientX - a.clientX) * t, clientY: a.clientY + (b.clientY - a.clientY) * t }));
-  document.dispatchEvent(ev('mouseup', b));
+  const ev = (type, at) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId: 1, buttons: type === 'pointerup' ? 0 : 1, ...at, ...opts });
+  target.dispatchEvent(ev('pointerdown', a));
+  for (const t of [0.5, 1]) document.dispatchEvent(ev('pointermove', { clientX: a.clientX + (b.clientX - a.clientX) * t, clientY: a.clientY + (b.clientY - a.clientY) * t }));
+  document.dispatchEvent(ev('pointerup', b));
   await E().ready(); await settle(30);
 }
 const click = (point, opts) => drag(point, point, opts);
@@ -1461,9 +1460,9 @@ test('box_drag_selects_what_it_touches', async () => {
 
 test('box_can_start_outside_the_artwork', async () => {
   const [a] = await scatter();
-  const k = E().canvas().getZoom(), stage = host.querySelector('#tStage').getBoundingClientRect(), art = E().canvas().upperCanvasEl.getBoundingClientRect();
-  assert(stage.right - art.right > 4 || stage.bottom - art.bottom > 4, 'no margin to start in');
-  const from = stage.right - art.right > 4 ? [1920 + 3 / k, 100] : [100, 1080 + 3 / k];
+  const k = E().canvas().getZoom(), stage = host.querySelector('#tStage').getBoundingClientRect(), edge = screenAt(1920, 1080);
+  assert(stage.right - edge.clientX > 4 || stage.bottom - edge.clientY > 4, 'no margin to start in');
+  const from = stage.right - edge.clientX > 4 ? [1920 + 3 / k, 100] : [100, 1080 + 3 / k];
   await drag(from, [350, 300]);
   assertEqual(picked(), [a.id]);
 });
@@ -1644,6 +1643,144 @@ test('a_saved_template_never_takes_an_existing_name', async () => {
   await freshStore();
   const save = async name => { const t = FH.templates.fromArtwork(art([]), await FH.templates.freeName(name)); await FH.templates.save(t); return t.name; };
   assertEqual([await save('Mine'), await save('mine'), await save('Mine'), await save('SPINE')], ['Mine', 'mine 2', 'Mine 3', 'SPINE 2']);
+});
+
+// ---- zooming and panning the work area ----
+const view = () => { const v = E().canvas().viewportTransform; return { k: v[0], x: v[4], y: v[5] }; };
+const about = (v, want, slack = 0.5) => assert(Math.abs(v - want) <= slack, `${v} is not ${want}`);
+const wheel = (opts, at = [960, 540]) => E().canvas().upperCanvasEl.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...screenAt(...at), ...opts }));
+const spaceUp = () => document.body.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }));
+
+test('view_ctrl_or_alt_wheel_zooms_about_the_pointer', async () => {
+  await openEditor();
+  for (const mod of ['ctrlKey', 'altKey']) {
+    const before = view(), at = screenAt(400, 300);
+    wheel({ deltaY: -200, [mod]: true }, [400, 300]);
+    assert(view().k > before.k * 1.2, 'did not zoom in');
+    about(screenAt(400, 300).clientX, at.clientX); about(screenAt(400, 300).clientY, at.clientY);
+  }
+});
+
+test('view_plain_wheel_pans', async () => {
+  await openEditor();
+  const a = view();
+  wheel({ deltaY: 40 }); about(view().y, a.y - 40); about(view().x, a.x);
+  wheel({ deltaY: 30, shiftKey: true }); about(view().x, a.x - 30); about(view().y, a.y - 40);
+});
+
+test('view_keys_zoom_fit_and_actual_size', async () => {
+  await openEditor();
+  const a = view();
+  key('=', { ctrlKey: true }); assert(view().k > a.k, 'in');
+  key('-', { ctrlKey: true }); key('-', { ctrlKey: true }); assert(view().k < a.k, 'out');
+  key('1', { ctrlKey: true }); assertEqual(view().k, 1);
+  assert(host.querySelector('.zoombar').textContent.includes('100%'), 'readout');
+  key('0', { ctrlKey: true }); about(view().k, a.k, 1e-6); about(view().x, a.x); about(view().y, a.y);
+});
+
+test('view_space_or_middle_drag_pans_without_touching_the_artwork', async () => {
+  const [l] = await scatter();
+  const a = view();
+  key(' ');
+  await drag([400, 300], [600, 400]);
+  spaceUp();
+  about(view().x, a.x + 200 * a.k, 1.5); about(view().y, a.y + 100 * a.k, 1.5);
+  await drag([400, 300], [300, 300], { button: 1 });
+  about(view().x, a.x + 100 * a.k, 2.5);
+  assertEqual([layerById(l.id).x, picked()], [400, []]);
+  await drag([400, 300], [500, 300], { altKey: true });
+  assert(layerById(l.id).x > 450, 'items no longer drag after panning');
+});
+
+test('view_editing_works_when_zoomed_and_the_scene_is_unchanged', async () => {
+  const [a] = await scatter();
+  const before = JSON.stringify(E().scene());
+  key('1', { ctrlKey: true });
+  wheel({ deltaY: 100 }); wheel({ deltaX: 60 });
+  assertEqual(JSON.stringify(E().scene()), before);
+  await click([400, 300]);
+  assertEqual(picked(), [a.id]);
+});
+
+test('view_handles_off_the_artwork_work_but_clipped_parts_are_not_clickable', async () => {
+  const l = box(1900, 500);
+  await openEditor('cover', [l]);
+  key('-', { ctrlKey: true });
+  await click([1960, 500]);
+  assertEqual(picked(), []);
+  await click([1850, 500]);
+  await drag([2000, 550], [2040, 570], { altKey: true });
+  assert(layerById(l.id).w > 210, 'handle outside the artwork did not resize');
+});
+
+test('view_stays_through_edits_and_resets_on_opening', async () => {
+  await openEditor();
+  const fitted = view();
+  key('1', { ctrlKey: true });
+  E().add(textAt(300, 300)); await E().ready();
+  assertEqual(view().k, 1);
+  await openEditor();
+  about(view().k, fitted.k, 1e-6);
+});
+
+// ---- touch and touchpad ----
+// A finger at artwork coordinates. The first finger down is the primary one.
+function finger(type, id, at, target) {
+  const el = target || (type === 'pointerdown' ? E().canvas().upperCanvasEl : document);
+  el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: id, isPrimary: id === 11,
+    button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, ...screenAt(...at) }));
+}
+const lift = async (...ends) => { for (const [id, at] of ends) finger('pointerup', id, at); await E().ready(); await settle(30); };
+
+test('touchpad_pinch_zooms_briskly', async () => {
+  await openEditor();
+  const a = view();
+  wheel({ deltaY: -10, ctrlKey: true });
+  assert(view().k / a.k > 1.08, 'a small pinch barely zoomed: ' + view().k / a.k);
+});
+
+test('touch_one_finger_moves_an_item_and_draws_a_box', async () => {
+  const [a, b] = await scatter();
+  finger('pointerdown', 11, [400, 300]); finger('pointermove', 11, [500, 350]); finger('pointermove', 11, [600, 400]);
+  await lift([11, [600, 400]]);
+  assert(layerById(a.id).x > 550, 'did not move: ' + layerById(a.id).x);
+  E().select(null); await E().ready();
+  finger('pointerdown', 11, [100, 100]); finger('pointermove', 11, [700, 700]); finger('pointermove', 11, [1100, 700]);
+  await lift([11, [1100, 700]]);
+  assertEqual(picked(), [a.id, b.id].sort());
+});
+
+test('touch_two_fingers_pinch_and_pan_without_touching_the_artwork', async () => {
+  const [l] = await scatter();
+  const before = JSON.stringify(E().scene()), a = view(), mid = screenAt(900, 500);
+  finger('pointerdown', 11, [700, 500]); finger('pointerdown', 12, [1100, 500]);
+  const from = [screenAt(700, 500), screenAt(1100, 500)];
+  // Twice as far apart, and 30px to the right, in screen terms.
+  const move = (id, x, y) => document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'touch', pointerId: id, isPrimary: id === 11, buttons: 1, clientX: x, clientY: y }));
+  const half = (from[1].clientX - from[0].clientX) / 2;
+  move(11, mid.clientX - 2 * half + 30, mid.clientY); move(12, mid.clientX + 2 * half + 30, mid.clientY);
+  await lift([11, [700, 500]], [12, [1100, 500]]);
+  about(view().k, a.k * 2, a.k * 0.05);
+  about(screenAt(900, 500).clientX, mid.clientX + 30, 3); about(screenAt(900, 500).clientY, mid.clientY, 3);
+  assertEqual([JSON.stringify(E().scene()), picked()], [before, []]);
+});
+
+test('touch_second_finger_abandons_a_drag', async () => {
+  const [a] = await scatter();
+  finger('pointerdown', 11, [400, 300]); finger('pointermove', 11, [500, 350]);
+  finger('pointerdown', 12, [1100, 500]); finger('pointermove', 11, [700, 450]);
+  await lift([12, [1100, 500]], [11, [700, 450]]);
+  assertEqual([layerById(a.id).x, objectFor(a.id).left, E().canUndo()], [400, 400, false]);
+});
+
+test('touch_long_press_opens_the_menu', async () => {
+  const [a] = await scatter();
+  finger('pointerdown', 11, [400, 300]);
+  await settle(700);
+  assert(document.querySelector('.menu'), 'no menu');
+  assertEqual(picked(), [a.id]);
+  await lift([11, [400, 300]]);
+  document.querySelector('.menu').remove();
 });
 
 // ---- runner ----

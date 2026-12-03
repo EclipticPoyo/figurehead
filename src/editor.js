@@ -1,4 +1,4 @@
-// Selection, direct manipulation, the layer list and undo. The scene model is the truth; Fabric only draws it.
+// Selection, direct manipulation, the work area's view, the layer list and undo. The scene model is the truth; Fabric only draws it.
 'use strict';
 
 // A gradient for text to sit on: full width, anchored to the bottom, under the text.
@@ -33,6 +33,11 @@ FH.editor = (function () {
   let undoStack = [], redoStack = [], pending = null; // pending = scene as it was before an uncommitted change
   let rendering = Promise.resolve(), queued = false, guides = { x: [], y: [] };
   let panId = null, panStart = null;
+  // The view: the canvas fills the stage and the artwork floats in it. "fitted" follows the window.
+  const MIN_ZOOM = 0.05, MAX_ZOOM = 8, STEP = 1.25, EDGE = 48;
+  let fitted = true, hand = false, sheet = null, readout = null;
+  const LONG_PRESS = 500, SLOP = 8, fingers = new Map(); // fingers on the stage, by pointer id
+  let holding = null, cancelDrag = null; // a waiting long press; undoes the editor's own drag in progress
   const changeFns = [], selectFns = [], historyFns = [], assetFns = [], pickFns = [], messageFns = [];
 
   const layers = () => artwork.scene.layers;
@@ -98,7 +103,7 @@ FH.editor = (function () {
     return rendering;
   }
 
-  const style = o => o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#6e56cf', transparentCorners: false, cornerSize: 11, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true, snapAngle: 45, snapThreshold: 5 });
+  const style = o => o.set({ borderColor: '#ffffff', cornerColor: '#ffffff', cornerStrokeColor: '#6e56cf', transparentCorners: false, cornerSize: 11, touchCornerSize: 36, lockScalingFlip: true, lockSkewingX: true, lockSkewingY: true, snapAngle: 45, snapThreshold: 5 });
 
   function applySelection() {
     canvas.discardActiveObject();
@@ -124,14 +129,166 @@ FH.editor = (function () {
     canvas.requestRenderAll();
   }
 
+  // ---- view: zooming and panning. None of it is saved with the artwork. ----
+  // (x, y) is where the artwork's top-left corner sits on the stage. Some of the artwork always stays in sight.
+  function look(k, x, y) {
+    const keep = (v, art, room) => Math.min(room - EDGE, Math.max(EDGE - art, v));
+    const w = artwork.width * k, h = artwork.height * k;
+    x = keep(x, w, canvas.getWidth()); y = keep(y, h, canvas.getHeight());
+    hideMenu();
+    canvas.setViewportTransform([k, 0, 0, k, x, y]);
+    Object.assign(sheet.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    readout.textContent = Math.round(k * 100) + '%';
+  }
+  const fitZoom = () => Math.max(0.01, Math.min((canvas.getWidth() - PADDING) / artwork.width, (canvas.getHeight() - PADDING) / artwork.height));
   function fit() {
     if (!artwork) return;
-    const w = els.stage.clientWidth - PADDING, h = els.stage.clientHeight - PADDING;
+    fitted = true;
+    const k = fitZoom();
+    look(k, (canvas.getWidth() - artwork.width * k) / 2, (canvas.getHeight() - artwork.height * k) / 2);
+  }
+  // Zooms about a point on the stage, by default its middle.
+  function zoomTo(k, at = { x: canvas.getWidth() / 2, y: canvas.getHeight() / 2 }) {
+    if (!artwork) return;
+    const v = canvas.viewportTransform;
+    k = Math.min(MAX_ZOOM, Math.max(Math.min(MIN_ZOOM, fitZoom()), k));
+    fitted = false;
+    look(k, at.x - (at.x - v[4]) * k / v[0], at.y - (at.y - v[5]) * k / v[0]);
+  }
+  const zoomBy = (factor, at) => zoomTo(canvas.getZoom() * factor, at);
+  function scroll(dx, dy) {
+    const v = canvas.viewportTransform;
+    fitted = false;
+    look(v[0], v[4] + dx, v[5] + dy);
+  }
+  // The stage changed size: refit, or keep what was in the middle there.
+  function resize() {
+    const w = els.stage.clientWidth, h = els.stage.clientHeight;
     if (w <= 0 || h <= 0) return;
-    const k = Math.min(w / artwork.width, h / artwork.height);
-    canvas.setDimensions({ width: Math.floor(artwork.width * k), height: Math.floor(artwork.height * k) });
-    canvas.setZoom(k);
-    canvas.requestRenderAll();
+    const dx = (w - canvas.getWidth()) / 2, dy = (h - canvas.getHeight()) / 2;
+    canvas.setDimensions({ width: w, height: h });
+    if (!artwork) return;
+    if (fitted) fit(); else scroll(dx, dy);
+  }
+  const onStage = e => {
+    const r = canvas.upperCanvasEl.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  // Safari reports a touchpad pinch as its own gesture events, not as Ctrl+wheel.
+  function pinchGesture() {
+    let from = null;
+    els.stage.addEventListener('gesturestart', e => { e.preventDefault(); from = artwork && !fingers.size ? canvas.getZoom() : null; });
+    els.stage.addEventListener('gesturechange', e => { e.preventDefault(); if (from && !fingers.size) zoomTo(from * e.scale, onStage(e)); });
+  }
+  function onWheel(e) {
+    if (!artwork) return;
+    e.preventDefault(); // the browser would otherwise zoom or scroll the page
+    const unit = e.deltaMode === 1 ? 16 : 1; // some mice report lines, not pixels
+    let dx = e.deltaX * unit, dy = e.deltaY * unit;
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      // A touchpad pinch arrives as Ctrl with small steps, a mouse wheel as large ones.
+      const d = dy || dx, rate = e.ctrlKey && Math.abs(d) < 50 ? 0.01 : 0.002;
+      zoomBy(Math.exp(-d * rate), onStage(e));
+      return;
+    }
+    if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+    scroll(-dx, -dy);
+  }
+  function holdHand(on) {
+    hand = on;
+    els.stage.classList.toggle('hand', on);
+  }
+  // Follows the one pointer that pressed, until it lifts or the drag is cancelled.
+  function follow(down, move, up, done) {
+    const mine = fn => e => { if (e.pointerId === down.pointerId) fn(e); };
+    const moved = mine(move), lifted = mine(e => { stop(); up(e); });
+    function stop() {
+      document.removeEventListener('pointermove', moved);
+      document.removeEventListener('pointerup', lifted);
+      cancelDrag = null;
+      done();
+    }
+    document.addEventListener('pointermove', moved);
+    document.addEventListener('pointerup', lifted);
+    cancelDrag = stop;
+  }
+  // Drags the view itself, by Space or the middle button.
+  function grab(down) {
+    let x = down.clientX, y = down.clientY;
+    els.stage.classList.add('grabbing');
+    follow(down, e => { scroll(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; }, () => {}, () => els.stage.classList.remove('grabbing'));
+  }
+
+  // ---- fingers: two pan and zoom, a long press opens the menu. One alone works like the mouse. ----
+  function stopHolding() {
+    if (holding) clearTimeout(holding.timer);
+    holding = null;
+  }
+  // Undoes whatever the first finger had begun, without recording it.
+  function abandon() {
+    stopHolding();
+    if (cancelDrag) cancelDrag();
+    if (panStart) {
+      const { px, py } = panStart;
+      panStart = null;
+      update(panId, { px, py }, { record: false, panel: false });
+      commit();
+    }
+    if (canvas._currentTransform) {
+      // Fabric has no cancel: dropping its transform leaves the model as it was, and redrawing puts the object back.
+      canvas._currentTransform = null;
+      guides = noGuides();
+      draw();
+    }
+  }
+  function longPress(down) {
+    const point = canvas.getScenePoint(down), at = { clientX: down.clientX, clientY: down.clientY };
+    holding = {
+      id: down.pointerId, x: down.clientX, y: down.clientY,
+      timer: setTimeout(() => {
+        holding = null;
+        const hit = artwork && onArtwork(point) && topAt(point, () => true);
+        if (!hit) return;
+        abandon();
+        showMenu(at, hit.layerId);
+      }, LONG_PRESS),
+    };
+  }
+  // The first two fingers: the spot between them follows, and their spread sets the zoom.
+  function spread() {
+    const [a, b] = [...fingers.values()];
+    return { ...onStage({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }), d: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+  function fingerMoved(e) {
+    if (holding && e.pointerId === holding.id && Math.hypot(e.clientX - holding.x, e.clientY - holding.y) > SLOP) stopHolding();
+    if (!fingers.has(e.pointerId)) return;
+    const before = fingers.size > 1 && spread();
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!before || !artwork) return;
+    const now = spread();
+    scroll(now.x - before.x, now.y - before.y);
+    if (before.d > 0 && now.d > 0) zoomBy(now.d / before.d, now);
+  }
+  function fingerLifted(e) {
+    if (holding && e.pointerId === holding.id) stopHolding();
+    fingers.delete(e.pointerId);
+    if (e.type === 'pointercancel') abandon();
+  }
+  function zoomBar() {
+    const bar = document.createElement('div');
+    bar.className = 'zoombar';
+    const button = (text, title, fn) => {
+      const b = document.createElement('button');
+      b.textContent = text; b.title = title; b.setAttribute('aria-label', title);
+      b.onclick = () => { fn(); b.blur(); };
+      bar.appendChild(b);
+      return b;
+    };
+    button('\u2212', 'Zoom out (Ctrl -)', () => zoomBy(1 / STEP));
+    readout = button('', 'Actual size (Ctrl 1)', () => zoomTo(1));
+    button('+', 'Zoom in (Ctrl +)', () => zoomBy(STEP));
+    button('Fit', 'Fit to window (Ctrl 0)', fit);
+    return bar;
   }
 
   // ---- selection and layer operations ----
@@ -347,6 +504,8 @@ FH.editor = (function () {
   }
 
   // ---- box select and shift-click ----
+  // Whatever spills off the artwork is cut off, so it can't be clicked there either.
+  const onArtwork = p => p.x >= 0 && p.y >= 0 && p.x <= artwork.width && p.y <= artwork.height;
   // A picture or fade spanning the artwork lies under most things, so a drag on it draws a box.
   const isBackground = l => (l.type === 'image' || l.type === 'fade') && !l.angle && (l.w >= artwork.width - 1 || l.h >= artwork.height - 1);
   const topAt = (point, wanted) => [...canvas.getObjects()].reverse().find(o => {
@@ -378,9 +537,6 @@ FH.editor = (function () {
       Object.assign(box.style, { display: 'block', left: Math.min(down.clientX, e.clientX) + 'px', top: Math.min(down.clientY, e.clientY) + 'px', width: Math.abs(e.clientX - down.clientX) + 'px', height: Math.abs(e.clientY - down.clientY) + 'px' });
     };
     const up = e => {
-      document.removeEventListener('mousemove', move);
-      document.removeEventListener('mouseup', up);
-      box.remove();
       if (!artwork) return;
       if (dragging) {
         const ids = boxed(start, canvas.getScenePoint(e));
@@ -390,29 +546,49 @@ FH.editor = (function () {
         return;
       }
       // A click that didn't move: whatever lies under it, background included.
-      const hit = topAt(start, () => true);
+      const hit = onArtwork(start) && topAt(start, () => true);
       if (add) { if (hit) toggle(hit.layerId); return; }
       // An empty slot takes the click, also through a full-size fade laid over it.
-      const slot = slotAt(start), over = hit && find(hit.layerId);
+      const slot = onArtwork(start) && slotAt(start), over = hit && find(hit.layerId);
       if (slot && (!over || (over.type === 'fade' && isBackground(over)))) { select(null); emit(pickFns, slot.id); return; }
       select(hit ? hit.layerId : null);
     };
-    document.addEventListener('mousemove', move);
-    document.addEventListener('mouseup', up);
+    follow(down, move, up, () => box.remove());
   }
 
   // Runs before Fabric sees the press, and keeps it from Fabric when it starts a box or a shift-click.
   function pressed(e) {
-    if (!artwork || e.button !== 0 || panId) return;
+    if (!artwork || e.target.closest('.zoombar')) return;
+    if (e.pointerType === 'touch') {
+      if (e.isPrimary) fingers.clear(); // none can be left over when a first finger lands
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size > 1) { // two fingers move the view; Fabric never hears of the others
+        e.preventDefault(); e.stopPropagation();
+        if (fingers.size === 2) { abandon(); hideMenu(); }
+        return;
+      }
+      stopHolding(); longPress(e);
+    }
+    if (e.button === 1 || (e.button === 0 && hand)) {
+      e.preventDefault(); e.stopPropagation();
+      hideMenu(); grab(e);
+      return;
+    }
+    if (e.button !== 0) return;
     const active = canvas.getActiveObject();
     if (active && active.isEditing) return;
-    const inside = canvas.wrapperEl.contains(e.target), point = canvas.getScenePoint(e);
-    if (inside && active && active.findControl(canvas.getViewportPoint(e))) return; // a handle
+    const inside = canvas.wrapperEl.contains(e.target), point = canvas.getScenePoint(e), shown = inside && onArtwork(point);
+    if (panId) {
+      // A press away from the picture being moved ends that; Fabric handles the rest.
+      if (inside && !shown) { e.preventDefault(); e.stopPropagation(); pan(null); }
+      return;
+    }
+    if (inside && active && active.findControl(canvas.getViewportPoint(e), e.pointerType === 'touch')) return; // a handle
     if (inside && !e.shiftKey) {
       if (active && active.containsPoint(point)) return; // dragging the selection
-      if (topAt(point, l => !isBackground(l))) return;
+      if (shown && topAt(point, l => !isBackground(l))) return;
     }
-    const hit = inside && e.shiftKey && topAt(point, l => !isBackground(l));
+    const hit = shown && e.shiftKey && topAt(point, l => !isBackground(l));
     e.preventDefault(); e.stopPropagation();
     hideMenu();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
@@ -421,14 +597,15 @@ FH.editor = (function () {
 
   function drawGuides() {
     if (!guides.x.length && !guides.y.length) return;
-    const ctx = canvas.getContext(), r = canvas.getRetinaScaling(), w = canvas.getWidth(), h = canvas.getHeight(), k = canvas.getZoom();
-    const crisp = (v, max) => Math.min(max - 0.5, Math.max(0.5, Math.round(v * k) + 0.5));
+    const ctx = canvas.getContext(), r = canvas.getRetinaScaling(), v = canvas.viewportTransform, k = v[0];
+    const left = v[4], top = v[5], right = left + artwork.width * k, bottom = top + artwork.height * k;
+    const crisp = (at, from, to) => Math.min(to - 0.5, Math.max(from + 0.5, Math.round(from + at * k) + 0.5));
     ctx.save();
     ctx.setTransform(r, 0, 0, r, 0, 0);
     ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 1;
     ctx.beginPath();
-    for (const x of guides.x) { ctx.moveTo(crisp(x, w), 0); ctx.lineTo(crisp(x, w), h); }
-    for (const y of guides.y) { ctx.moveTo(0, crisp(y, h)); ctx.lineTo(w, crisp(y, h)); }
+    for (const x of guides.x) { ctx.moveTo(crisp(x, left, right), top); ctx.lineTo(crisp(x, left, right), bottom); }
+    for (const y of guides.y) { ctx.moveTo(left, crisp(y, top, bottom)); ctx.lineTo(right, crisp(y, top, bottom)); }
     ctx.stroke();
     ctx.restore();
   }
@@ -460,7 +637,14 @@ FH.editor = (function () {
     || (el.tagName === 'INPUT' && !['range', 'color', 'checkbox', 'button'].includes(el.type)));
 
   function onKey(e) {
-    if (!artwork || !els.stage.offsetParent || isTyping(e.target)) return;
+    if (!artwork || !els.stage.offsetParent) return;
+    // Zoom keys work even while typing, where the browser would otherwise zoom the whole page.
+    if (e.ctrlKey || e.metaKey) {
+      const zoom = { '=': () => zoomBy(STEP), '+': () => zoomBy(STEP), '-': () => zoomBy(1 / STEP), 0: fit, 1: () => zoomTo(1) }[e.key];
+      if (zoom) { e.preventDefault(); zoom(); return; }
+    }
+    if (isTyping(e.target)) return;
+    if (e.key === ' ') { e.preventDefault(); holdHand(true); return; }
     if (e.target.closest && e.target.closest('#clr-picker')) return; // keys belong to the colour picker
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? travel(redoStack, undoStack) : travel(undoStack, redoStack); return; }
@@ -547,8 +731,20 @@ FH.editor = (function () {
     els = elements;
     const el = document.createElement('canvas');
     els.stage.appendChild(el);
-    canvas = new fabric.Canvas(el, { preserveObjectStacking: true, selection: false, fireRightClick: true, stopContextMenu: true });
-    canvas.wrapperEl.classList.add('artboard');
+    // controlsAboveOverlay keeps handles whole where the artwork's clip path would cut them.
+    canvas = new fabric.Canvas(el, { preserveObjectStacking: true, selection: false, fireRightClick: true, stopContextMenu: true, controlsAboveOverlay: true, enablePointerEvents: true });
+    canvas.wrapperEl.classList.add('surface');
+    sheet = document.createElement('div');
+    sheet.className = 'artboard';
+    els.stage.prepend(sheet);
+    els.stage.appendChild(zoomBar());
+    els.stage.addEventListener('wheel', onWheel, { passive: false });
+    // Letting go of Alt after Alt+scroll would otherwise move focus to the browser's menu.
+    document.addEventListener('keyup', e => {
+      if (e.key === ' ' && hand) { e.preventDefault(); holdHand(false); }
+      if (e.key === 'Alt' && artwork && els.stage.offsetParent) e.preventDefault();
+    });
+    window.addEventListener('blur', () => holdHand(false));
     canvas.centeredKey = null; // Alt means "don't snap" here, not "resize from the centre"
     canvas.on('object:moving', e => moving(e.target, e.e));
     canvas.on('object:scaling', e => scaling(e.target, e.e, e.transform));
@@ -561,7 +757,11 @@ FH.editor = (function () {
     canvas.on('selection:created', taken);
     canvas.on('selection:updated', taken);
     canvas.on('selection:cleared', e => { if (e.e) select(null); });
-    (els.area || els.stage).addEventListener('mousedown', pressed, true);
+    (els.area || els.stage).addEventListener('pointerdown', pressed, true);
+    document.addEventListener('pointermove', fingerMoved);
+    document.addEventListener('pointerup', fingerLifted);
+    document.addEventListener('pointercancel', fingerLifted);
+    pinchGesture();
     canvas.on('mouse:down', e => {
       hideMenu();
       if (e.e.button === 2 && e.target) { showMenu(e.e, e.target.getObjects ? null : e.target.layerId); return; }
@@ -586,8 +786,8 @@ FH.editor = (function () {
     });
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) hideMenu(); });
-    new ResizeObserver(fit).observe(els.stage);
-    els.stage.addEventListener('pointerdown', e => { if (panId && !canvas.wrapperEl.contains(e.target)) pan(null); });
+    new ResizeObserver(resize).observe(els.stage);
+    resize();
     // A file dropped anywhere else must not make the browser leave the page and lose the work.
     document.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
     document.addEventListener('drop', e => {
@@ -607,7 +807,9 @@ FH.editor = (function () {
     picks = []; panId = null; panStart = null; undoStack = []; redoStack = []; pending = null; guides = noGuides();
     canvas.discardActiveObject();
     canvas.remove(...canvas.getObjects());
-    fit(); list(); emit(selectFns, null); emit(historyFns);
+    canvas.clipPath = new fabric.Rect({ left: 0, top: 0, originX: 'left', originY: 'top', width: artwork.width, height: artwork.height });
+    holdHand(false); stopHolding(); fingers.clear();
+    resize(); fit(); list(); emit(selectFns, null); emit(historyFns);
     return draw();
   }
 
@@ -622,7 +824,7 @@ FH.editor = (function () {
   }
 
   return {
-    mount, open, addImage, slotAt, pan, panning: () => panId, select, selectMany, add, update, remove, removeMany, reorder, duplicate, duplicateMany, startTyping, commit,
+    mount, open, fit, zoomTo, addImage, slotAt, pan, panning: () => panId, select, selectMany, add, update, remove, removeMany, reorder, duplicate, duplicateMany, startTyping, commit,
     selection: () => [...picks],
     close: () => {
       const active = canvas.getActiveObject();
