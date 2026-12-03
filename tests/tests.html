@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Figurehead tests</title></head><body>
+<script src="../lib/fabric.min.js"></script>
+<script src="../src/render.js"></script>
+<script>
+'use strict';
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+function assertEqual(actual, expected) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  if (a !== e) throw new Error(`expected ${e}, got ${a}`);
+}
+
+// ---- helpers ----
+const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const toBlob = c => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('toBlob gave nothing')), 'image/png'));
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image did not load')); i.src = src; });
+}
+const blobImage = blob => loadImage(URL.createObjectURL(blob));
+async function solidBlob(w, h, colour) {
+  const c = makeCanvas(w, h), x = c.getContext('2d'); x.fillStyle = colour; x.fillRect(0, 0, w, h);
+  return toBlob(c);
+}
+function pixels(canvas, x = 0, y = 0, w = canvas.width, h = canvas.height) {
+  const c = makeCanvas(canvas.width, canvas.height), ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0);
+  return ctx.getImageData(x, y, w, h).data;
+}
+function anyPixel(data, pred) {
+  for (let i = 0; i < data.length; i += 4) if (pred(data[i], data[i + 1], data[i + 2], data[i + 3])) return true;
+  return false;
+}
+
+// ---- library checks ----
+test('gradient_outline_shadow_glow_together', async () => {
+  const cv = new fabric.StaticCanvas(makeCanvas(900, 400), { width: 900, height: 400, backgroundColor: '#000000', enableRetinaScaling: false });
+  const t = new FH.GlowText('HHH', {
+    left: 450, top: 200, fontFamily: 'Arial', fontWeight: 900, fontSize: 260,
+    fill: new fabric.Gradient({ type: 'linear', gradientUnits: 'percentage', coords: { x1: 0, y1: 0, x2: 0, y2: 1 }, colorStops: [{ offset: 0, color: '#ff0000' }, { offset: 1, color: '#0000ff' }] }),
+    stroke: '#00ff00', strokeWidth: 16, paintFirst: 'stroke',
+    shadow: new fabric.Shadow({ color: '#ffff00', blur: 0, offsetX: 50, offsetY: 50 }),
+    glow: { color: '#00ffff', blur: 40 },
+  });
+  cv.add(t); cv.renderAll();
+  const el = cv.getElement(), all = pixels(el);
+  assert(anyPixel(all, (r, g, b) => r > 180 && g < 50 && b < 90), 'no gradient start colour');
+  assert(anyPixel(all, (r, g, b) => b > 180 && g < 50 && r < 90), 'no gradient end colour');
+  assert(anyPixel(all, (r, g, b) => g > 230 && r < 30 && b < 30), 'no outline colour');
+  assert(anyPixel(all, (r, g, b) => r > 230 && g > 230 && b < 40), 'no shadow colour');
+  const left = Math.round(450 - t.width / 2);
+  assert(anyPixel(pixels(el, left - 10, 100, 14, 200), (r, g, b) => r < 20 && g > 25 && b > 25 && Math.abs(g - b) < 12), 'no glow colour beside the text');
+});
+
+test('filters_large_image', async () => {
+  const src = makeCanvas(8000, 6000), x = src.getContext('2d');
+  const grad = x.createLinearGradient(0, 0, 8000, 6000); grad.addColorStop(0, '#d04020'); grad.addColorStop(1, '#2060c0');
+  x.fillStyle = grad; x.fillRect(0, 0, 8000, 6000);
+  const img = await blobImage(await toBlob(src));
+  const start = performance.now();
+  const f = new fabric.FabricImage(FH.fitImage(img));
+  assert(Math.max(f.width, f.height) <= 4096, 'source not limited to the filter tile');
+  f.filters = [
+    new fabric.filters.Brightness({ brightness: 0.1 }), new fabric.filters.Contrast({ contrast: 0.1 }),
+    new fabric.filters.Saturation({ saturation: 0.2 }), new fabric.filters.Blur({ blur: 0.05 }),
+    new fabric.filters.BlendColor({ color: '#00ff88', mode: 'tint', alpha: 0.2 }),
+  ];
+  f.applyFilters();
+  const out = makeCanvas(400, 300); out.getContext('2d').drawImage(f.getElement(), 0, 0, 400, 300);
+  const data = pixels(out);
+  const ms = performance.now() - start;
+  assert(anyPixel(data, (r, g, b, a) => a > 0 && r + g + b > 60), 'filtered image is blank');
+  assert(data[(300 * 400 - 200) * 4 + 3] === 255, 'bottom of the filtered image is missing');
+  assert(ms < 3000, `filters took ${Math.round(ms)} ms`);
+});
+
+test('indexeddb_blob_roundtrip_file_url', async () => {
+  assertEqual(location.protocol, 'file:');
+  const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const open = indexedDB.open('figurehead-check', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('s');
+  const db = await req(open);
+  const blob = await solidBlob(64, 64, '#123456');
+  await req(db.transaction('s', 'readwrite').objectStore('s').put(blob, 'k'));
+  const back = await req(db.transaction('s').objectStore('s').get('k'));
+  db.close(); indexedDB.deleteDatabase('figurehead-check');
+  assertEqual(back.size, blob.size);
+});
+
+test('export_not_tainted', async () => {
+  const img = await blobImage(await solidBlob(100, 100, '#ff0000'));
+  const cv = new fabric.StaticCanvas(makeCanvas(100, 100), { width: 100, height: 100, enableRetinaScaling: false });
+  cv.add(new fabric.FabricImage(img, { left: 50, top: 50 })); cv.renderAll();
+  const out = await toBlob(cv.toCanvasElement(1));
+  assert(out.size > 0, 'empty export');
+});
+
+// ---- runner ----
+(async () => {
+  const results = [];
+  for (const t of tests) {
+    if (window.testFilter && !t.name.includes(window.testFilter)) continue;
+    window.currentTest = t.name;
+    try {
+      await Promise.race([t.fn(), new Promise((_, rej) => setTimeout(() => rej(new Error('timed out after 30 s')), 30000))]);
+      results.push({ name: t.name, error: null });
+    } catch (e) { results.push({ name: t.name, error: String(e && e.stack || e).split('\n').slice(0, 3).join(' | ') }); }
+  }
+  window.testResults = results;
+  document.body.textContent = results.map(r => (r.error ? 'FAIL ' : 'ok   ') + r.name + (r.error ? ': ' + r.error : '')).join('\n');
+  document.body.style.whiteSpace = 'pre';
+})();
+</script></body></html>
