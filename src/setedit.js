@@ -122,15 +122,6 @@ FH.setedit = (function () {
     return out;
   }
 
-  // The set's design as a .coverswap template for the Cover Swapper plugin; refused with a reason when the design cannot be one.
-  async function exportTemplate() {
-    sync();
-    const problem = FH.template.check(set);
-    if (problem) { FH.ui.alert(problem); return; }
-    try { FH.saveBlob(FH.makeZip(await FH.template.files(set, getAsset)), FH.fileNames([set.name], '.coverswap')[0]); }
-    catch (e) { FH.ui.alert("Couldn't export the template: " + (e && e.message || e)); }
-  }
-
   // ---- the strip ----
   async function thumbnail(item, img) {
     const artwork = FH.sets.artworkFor(set, item), key = JSON.stringify(artwork.scene);
@@ -185,7 +176,6 @@ FH.setedit = (function () {
         action('back', '← Move', () => move(shown, index - 1), index === 0),
         action('on', 'Move →', () => move(shown, index + 1), index === set.items.length - 1),
         action('remove', 'Remove', () => remove(shown), alone),
-        action('template', 'Export template', exportTemplate),
         action('detach', 'Detach', async () => {
           const id = shown;
           if (!await FH.ui.confirm(`Make "${find(id).title}" a separate artwork and take it out of this set?`, { ok: 'Detach' })) return;

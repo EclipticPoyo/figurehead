@@ -2471,6 +2471,18 @@ test('template_check_accepts_default_set', async () => {
   assertEqual(FH.template.check(classicSet()), null);
 });
 
+test('template_check_accepts_a_single_cover', async () => {
+  const art = FH.templates.instantiate(FH.templates.builtin[0]);
+  assertEqual(FH.template.check(art), null);
+  const f = await FH.template.files(art, async () => null);
+  assertEqual(f.map(x => x.name), ['template.json', 'below.png', 'above.png']);
+});
+
+test('template_export_button_is_in_the_top_bar', async () => {
+  const bar = window.fixtures.editor.split('id="editorBar"')[1].split('</div>')[0];
+  assert(bar.includes('id="exportTemplate"'), 'no Export template button in the top bar');
+});
+
 test('template_check_refuses_unsupported_designs', async () => {
   const bad = fn => { const s = classicSet(); fn(s); return FH.template.check(s); };
   assert(bad(s => { titleOf(s, s.scene).text = 'Curvy'; titleOf(s, s.scene).curve = 90; }), 'curved title accepted');

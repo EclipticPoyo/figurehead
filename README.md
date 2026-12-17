@@ -70,7 +70,7 @@ The title, the picture and its position belong to each cover. Everything else ap
 
 ### Templates for Cover Swapper
 
-**Export template** (on a set) downloads a `.coverswap` file for the Cover Swapper Jellyfin plugin. It holds your design with the picture and title taken out: the layers under the title, the layers over it, and the title's style. The plugin draws each library's own name in that style over the library's artwork. A template needs a title layer and a full-size, unrotated picture layer below it, and a straight title in the Normal blend mode. Figurehead only makes the file; it never connects to a server.
+**Export template** (in the top bar, for a set or a single cover) downloads a `.coverswap` file for the Cover Swapper Jellyfin plugin. It holds your design with the picture and title taken out: the layers under the title, the layers over it, and the title's style. The plugin draws each library's own name in that style over the library's artwork. A template needs a title layer (named Title, or else the largest text) and a full-size, unrotated picture layer below it, and a straight title in the Normal blend mode. Figurehead only makes the file; it never connects to a server.
 
 ## Server branding
 

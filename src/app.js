@@ -163,6 +163,18 @@
     catch (e) { toast(e.message); }
   };
 
+  // The open cover, or the open set's design, as a .coverswap template for the Cover Swapper plugin.
+  // A refused design says why; Figurehead only makes the file and never connects to a server.
+  $('exportTemplate').onclick = async () => {
+    const isSet = !!FH.setedit.set();
+    if (isSet) FH.setedit.sync();
+    const design = isSet ? FH.setedit.set() : FH.editor.artwork();
+    const problem = FH.template.check(design);
+    if (problem) { FH.ui.alert(problem); return; }
+    try { FH.saveBlob(FH.makeZip(await FH.template.files(design, getAsset)), FH.fileNames([design.name], '.coverswap')[0]); }
+    catch (e) { toast("Couldn't export the template: " + e.message); }
+  };
+
   $('export').onclick = async () => {
     const a = FH.editor.artwork();
     const format = FH.format();
