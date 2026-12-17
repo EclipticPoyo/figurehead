@@ -68,6 +68,10 @@ A set is several covers sharing one design.
 
 The title, the picture and its position belong to each cover. Everything else applies to all of them, and a long title shrinks to fit. The strip also adds, renames, reorders and removes covers, and **Detach** turns one into a separate artwork. **Export set** downloads a zip.
 
+### Templates for Cover Swapper
+
+**Export template** (on a set) downloads a `.coverswap` file for the Cover Swapper Jellyfin plugin. It holds your design with the picture and title taken out: the layers under the title, the layers over it, and the title's style. The plugin draws each library's own name in that style over the library's artwork. A template needs a title layer and a full-size, unrotated picture layer below it, and a straight title in the Normal blend mode. Figurehead only makes the file; it never connects to a server.
+
 ## Server branding
 
 On the **Branding** tab, add your logo and server name. Each output gets a readable colour automatically; click a swatch to change it.

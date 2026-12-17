@@ -18,6 +18,7 @@
 <script src="../src/panel.js"></script>
 <script src="../src/setedit.js"></script>
 <script src="../src/setnew.js"></script>
+<script src="../src/template.js"></script>
 <script src="../src/store.js"></script>
 <script src="../src/templates.js"></script>
 <script src="../src/gallery.js"></script>
@@ -2460,6 +2461,57 @@ test('branding_fonts_grouped', async () => {
   mountBranding();
   const groups = [...document.querySelectorAll('optgroup')].map(g => g.label);
   assertEqual(groups.slice(0, 4), ['Display and sans', 'Serif', 'Avant-garde', 'Stylised']);
+});
+
+// ---- template export ----
+const decodePng = async blob => { const img = await loadImage(URL.createObjectURL(blob)); const c = makeCanvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0); return c; };
+const alphaAt = (c, x, y) => c.getContext('2d').getImageData(x, y, 1, 1).data[3];
+
+test('template_check_accepts_default_set', async () => {
+  assertEqual(FH.template.check(classicSet()), null);
+});
+
+test('template_check_refuses_unsupported_designs', async () => {
+  const bad = fn => { const s = classicSet(); fn(s); return FH.template.check(s); };
+  assert(bad(s => { titleOf(s, s.scene).text = 'Curvy'; titleOf(s, s.scene).curve = 90; }), 'curved title accepted');
+  assert(bad(s => { titleOf(s, s.scene).blend = 'multiply'; }), 'multiply title accepted');
+  assert(bad(s => { Object.assign(pictureOf(s, s.scene), { w: 960, h: 540 }); }), 'half-size picture accepted');
+  assert(bad(s => { pictureOf(s, s.scene).angle = 10; }), 'rotated picture accepted');
+  assert(bad(s => { s.scene.layers = s.scene.layers.filter(l => l.type !== 'text'); }), 'no title accepted');
+  assert(bad(s => { s.scene.layers = s.scene.layers.filter(l => l.type !== 'image'); }), 'no picture accepted');
+});
+
+test('template_build_has_schema_and_title_values', async () => {
+  const set = classicSet(['anime']);
+  set.scene.layers.forEach(l => { if (l.id === set.titleId) { l.text = 'MOVIES'; Object.assign(l.outline, { width: 3, color: '#112233' }); } });
+  const { json } = await FH.template.build(set, async () => null);
+  const t = json.title, src = titleOf(set, set.scene);
+  assertEqual([json.v, json.width, json.height], [1, 1920, 1080]);
+  assertEqual([t.font, t.weight, t.size, t.x, t.y, t.align, t.spacing, t.upper], ['Anton', 400, 190, 70, 950, 'left', 4, true]);
+  assertEqual(t.outline, { width: 3, color: '#112233' });
+  assertEqual(t.room, Math.round(FH.sets.room(src, 1920, 1080)));
+  assertEqual(Object.keys(t).sort(), ['align', 'angle', 'fill', 'font', 'glow', 'outline', 'room', 'shadow', 'size', 'spacing', 'upper', 'weight', 'x', 'y']);
+  const mixed = classicSet(['anime']); titleOf(mixed, mixed.scene).text = 'Movies';
+  assertEqual((await FH.template.build(mixed, async () => null)).json.title.upper, false);
+});
+
+test('template_pngs_split_layers_around_the_title', async () => {
+  const set = classicSet();
+  const rect = (name, x, color) => FH.newLayer('shape', { name, x, y: 300, w: 100, h: 100, fill: { c1: color } });
+  const title = titleOf(set, set.scene), pic = pictureOf(set, set.scene);
+  set.scene.layers = [pic, rect('Under', 400, '#ff0000'), title, rect('Over', 1400, '#00ff00')];
+  const { below, above } = await FH.template.build(set, async () => null);
+  const b = await decodePng(below), a = await decodePng(above);
+  assertEqual([b.width, b.height, a.width, a.height], [1920, 1080, 1920, 1080]);
+  assertEqual([alphaAt(b, 400, 300), alphaAt(b, 1400, 300), alphaAt(b, 0, 0), alphaAt(b, 1919, 1079)], [255, 0, 0, 0]);
+  assertEqual([alphaAt(a, 1400, 300), alphaAt(a, 400, 300), alphaAt(a, 0, 0), alphaAt(a, 1919, 1079)], [255, 0, 0, 0]);
+});
+
+test('template_files_are_named_and_zippable', async () => {
+  const f = await FH.template.files(classicSet(), async () => null);
+  assertEqual(f.map(x => x.name), ['template.json', 'below.png', 'above.png']);
+  assert(JSON.parse(new TextDecoder().decode(f[0].data)).v === 1, 'bad json');
+  assert(FH.makeZip(f).size > 100, 'empty zip');
 });
 
 // ---- runner ----
